@@ -1,14 +1,18 @@
+import { Link } from '@tanstack/react-router'
+import { ExternalLink } from 'lucide-react'
 import { useRef } from 'react'
-import { ResultBadge, SampleBadge, StatusBadge } from '../components/Badges'
-import { ConfirmDelete } from '../components/ConfirmDelete'
-import { ArrowLeftIcon, ExternalIcon } from '../components/Icons'
-import { paths } from '../router'
-import type { Posting, UpdatePosting } from '../types'
-import { createId, formatDate, getDeadlineInfo, summarizeStages, toSafeHttpUrl } from '../utils'
+import { BackLink } from '@/components/back-link'
+import { ConfirmDelete } from '@/components/confirm-delete'
+import { DeadlineTag, ResultBadge, SampleBadge, StatusBadge } from '@/components/status-badges'
+import { Button } from '@/components/ui/button'
+import { cn, SURFACE } from '@/lib/utils'
+import type { Posting, UpdatePosting } from '@/types'
+import { createId, formatDate, getDeadlineInfo, summarizeStages, toSafeHttpUrl } from '@/utils'
 import { InterviewsSection } from './detail/InterviewsSection'
 import { ProgressSection } from './detail/ProgressSection'
 import { QuestionList, type QuestionListCopy } from './detail/QuestionList'
 import { RequirementsSection } from './detail/RequirementsSection'
+import { SectionHead } from './detail/SectionHead'
 
 const EXPECTED_COPY: QuestionListCopy = {
   noun: '예상 질문',
@@ -50,25 +54,25 @@ export function PostingDetail({ posting, onUpdate, onDelete }: PostingDetailProp
 
   return (
     <div className="page">
-      <a className="back-link body-5" href={paths.dashboard}>
-        <ArrowLeftIcon width={18} height={18} />
-        전체 현황으로
-      </a>
+      <BackLink to="/">전체 현황으로</BackLink>
 
       {posting.isSample && (
-        <aside className="notice notice-sample" aria-label="예시 데이터 안내">
+        <aside
+          className="rounded-xl border border-dashed border-sample-border bg-sample-soft px-4 py-3 text-sample-fg"
+          aria-label="예시 데이터 안내"
+        >
           <p className="caption-2">
             이 공고는 둘러보기용 <strong className="caption-3">예시 데이터</strong>입니다. 실제 기록이 아니며 자유롭게 고치거나 지워도 됩니다.
           </p>
         </aside>
       )}
 
-      <header className="detail-header card">
-        <div className="detail-title">
-          <div className="detail-badges">
+      <header className={cn(SURFACE, 'grid gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_auto]')}>
+        <div className="grid gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={posting.status} />
             {summary.stage && (
-              <span className="detail-stage caption-2 text-muted">
+              <span className="caption-2 inline-flex items-center gap-2 text-muted-foreground">
                 {summary.stage.name}
                 <ResultBadge result={summary.result} />
               </span>
@@ -78,69 +82,76 @@ export function PostingDetail({ posting, onUpdate, onDelete }: PostingDetailProp
           <h1 id="page-title" className="heading-4" tabIndex={-1}>
             {posting.company}
           </h1>
-          <p className="title-2 text-muted">{posting.role}</p>
+          <p className="title-2 text-muted-foreground">{posting.role}</p>
         </div>
 
-        <dl className="detail-facts">
-          <div>
-            <dt className="caption-4 text-muted">마감일</dt>
-            <dd className="body-5">
+        <dl className="flex flex-wrap gap-x-10 gap-y-4 min-[900px]:col-start-1">
+          <div className="grid gap-1">
+            <dt className="caption-4 text-muted-foreground">마감일</dt>
+            <dd className="body-5 flex flex-wrap items-center gap-2">
               {posting.deadline ? (
                 <>
-                  {formatDate(posting.deadline)}{' '}
-                  <span className={`deadline-tag tone-${deadline.tone} caption-4`}>{deadline.label}</span>
+                  {formatDate(posting.deadline)}
+                  <DeadlineTag info={deadline} />
                 </>
               ) : (
                 '마감일 없음'
               )}
             </dd>
           </div>
-          <div>
-            <dt className="caption-4 text-muted">공고 원문</dt>
+          <div className="grid gap-1">
+            <dt className="caption-4 text-muted-foreground">공고 원문</dt>
             <dd className="body-5">
               {safeUrl ? (
-                <a className="text-link" href={safeUrl} target="_blank" rel="noopener noreferrer">
+                <a
+                  className="inline-flex items-center gap-1 rounded-sm text-primary underline underline-offset-3 hover:text-brand-hover"
+                  href={safeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   공고 열기
-                  <ExternalIcon width={16} height={16} />
-                  <span className="visually-hidden">(새 창에서 열림)</span>
+                  <ExternalLink className="size-4" aria-hidden="true" />
+                  <span className="sr-only">(새 창에서 열림)</span>
                 </a>
               ) : (
-                <span className="text-muted">등록한 주소 없음</span>
+                <span className="text-muted-foreground">등록한 주소 없음</span>
               )}
             </dd>
           </div>
         </dl>
 
-        <div className="detail-actions">
-          <a className="btn btn-secondary button-sm" href={paths.edit(posting.id)}>
-            기본 정보 수정
-          </a>
+        <div className="flex flex-wrap items-center gap-2 min-[900px]:col-start-2 min-[900px]:row-start-1 min-[900px]:self-start">
+          <Button variant="secondary" size="sm" asChild>
+            <Link to="/postings/$postingId/edit" params={{ postingId: posting.id }}>
+              기본 정보 수정
+            </Link>
+          </Button>
           <ConfirmDelete target={`${posting.company} 공고`} label="공고 삭제" onConfirm={onDelete} />
         </div>
       </header>
 
-      <nav className="section-nav" aria-label="공고 상세 구역">
+      <nav className="-m-0.5 flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:thin]" aria-label="공고 상세 구역">
         {sections.map((section) => (
-          <button key={section.id} type="button" className="section-nav-item" onClick={() => jumpTo(section.id)}>
+          <button
+            key={section.id}
+            type="button"
+            className="inline-flex min-h-10 flex-none cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3 py-2 transition-[border-color,background-color,transform] duration-300 ease-smooth hover:border-input hover:bg-muted active:scale-[0.98] motion-reduce:active:scale-100"
+            onClick={() => jumpTo(section.id)}
+          >
             <span className="body-5">{section.label}</span>
-            <span className="caption-4 text-muted">{section.meta}</span>
+            <span className="caption-4 text-muted-foreground">{section.meta}</span>
           </button>
         ))}
       </nav>
 
-      <div className="detail-sections">
+      <div className="grid gap-6">
         <ProgressSection posting={posting} onUpdate={onUpdate} />
         <RequirementsSection posting={posting} onUpdate={onUpdate} />
 
-        <section className="card detail-section" aria-labelledby="section-expected">
-          <div className="section-head">
-            <h2 id="section-expected" ref={expectedHeadingRef} className="heading-6" tabIndex={-1}>
-              예상 면접 질문
-            </h2>
-            <p className="body-6 text-muted">
-              면접 전에 이 기업과 직무에서 나올 것으로 예상하거나 참고할 질문을 모아 둡니다.
-            </p>
-          </div>
+        <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-expected">
+          <SectionHead id="section-expected" headingRef={expectedHeadingRef} title="예상 면접 질문">
+            면접 전에 이 기업과 직무에서 나올 것으로 예상하거나 참고할 질문을 모아 둡니다.
+          </SectionHead>
           <QuestionList
             idPrefix={`expected-${posting.id}`}
             items={posting.expectedQuestions}

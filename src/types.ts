@@ -62,6 +62,7 @@ export type UpdatePosting = (updater: (posting: Posting) => Posting, message: st
 export type ResultFilter = 'all' | StageResult | 'none'
 export type SortKey = 'deadline' | 'updated' | 'company'
 
+/** 전체 현황의 검색 조건. URL 검색 파라미터로 관리한다. */
 export interface ListFilters {
   query: string
   status: 'all' | ApplicationStatus

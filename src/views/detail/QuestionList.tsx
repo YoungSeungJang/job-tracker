@@ -1,17 +1,12 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { ConfirmDelete } from '../../components/ConfirmDelete'
-import { TextArea } from '../../components/Field'
-import { PlusIcon } from '../../components/Icons'
-import { useInlineEdit } from '../../hooks'
-import type { QuestionNote } from '../../types'
+import { ConfirmDelete } from '@/components/confirm-delete'
+import { Button } from '@/components/ui/button'
+import { useInlineEdit } from '@/hooks/use-inline-edit'
+import type { QuestionNote } from '@/types'
+import { QuestionForm, type QuestionFormCopy } from './forms'
 
-export interface QuestionListCopy {
+export interface QuestionListCopy extends QuestionFormCopy {
   /** 예: "예상 질문", "받은 질문" */
   noun: string
-  questionLabel: string
-  questionPlaceholder: string
-  noteLabel: string
-  notePlaceholder: string
   addLabel: string
   emptyText: string
 }
@@ -27,11 +22,11 @@ interface QuestionListProps {
 
 export function QuestionList({ idPrefix, items, copy, onAdd, onSave, onDelete }: QuestionListProps) {
   return (
-    <div className="question-block">
+    <div className="grid gap-3">
       {items.length === 0 ? (
-        <p className="empty-inline body-6 text-muted">{copy.emptyText}</p>
+        <p className="body-6 rounded-xl border border-dashed border-input p-4 text-muted-foreground">{copy.emptyText}</p>
       ) : (
-        <ol className="question-list">
+        <ol className="grid gap-2">
           {items.map((item, index) => (
             <QuestionItem
               key={item.id}
@@ -44,7 +39,14 @@ export function QuestionList({ idPrefix, items, copy, onAdd, onSave, onDelete }:
           ))}
         </ol>
       )}
-      <AddQuestionForm idPrefix={idPrefix} copy={copy} onAdd={onAdd} />
+      <QuestionForm
+        idPrefix={`${idPrefix}-new`}
+        ariaLabel={copy.addLabel}
+        copy={copy}
+        emptyMessage={`추가할 ${copy.questionLabel}을 입력해 주세요.`}
+        mode={{ kind: 'add', submitLabel: copy.addLabel }}
+        onSubmit={({ question, note }) => onAdd(question, note)}
+      />
     </div>
   )
 }
@@ -66,169 +68,59 @@ function QuestionItem({
   onSave: (question: string, note: string) => void
   onDelete: () => void
 }) {
-  const edit = useInlineEdit<HTMLTextAreaElement>()
-  const [question, setQuestion] = useState(item.question)
-  const [note, setNote] = useState(item.note)
-  const [error, setError] = useState('')
+  const edit = useInlineEdit()
   const name = `${copy.noun} ${index + 1}`
-
-  const startEdit = () => {
-    setQuestion(item.question)
-    setNote(item.note)
-    setError('')
-    edit.open()
-  }
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!question.trim()) {
-      setError(`${copy.questionLabel}을 입력해 주세요.`)
-      edit.fieldRef.current?.focus()
-      return
-    }
-    onSave(question.trim(), note.trim())
-    edit.close()
-  }
 
   if (edit.editing) {
     return (
-      <li className="question-item is-editing">
-        <form
-          className="stack-form"
-          noValidate
-          onSubmit={submit}
-          aria-label={`${name} 수정`}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') edit.close()
+      <li className="rounded-lg border border-primary bg-card px-4 py-3">
+        <QuestionForm
+          idPrefix={item.id}
+          ariaLabel={`${name} 수정`}
+          copy={copy}
+          emptyMessage={`${copy.questionLabel}을 입력해 주세요.`}
+          defaultValues={{ question: item.question, note: item.note }}
+          mode={{ kind: 'edit', onCancel: edit.close }}
+          onSubmit={({ question, note }) => {
+            onSave(question, note)
+            edit.close()
           }}
-        >
-          <TextArea
-            id={`${item.id}-question`}
-            label={copy.questionLabel}
-            rows={2}
-            value={question}
-            textareaRef={edit.fieldRef}
-            error={error}
-            onChange={(value) => {
-              setQuestion(value)
-              setError('')
-            }}
-          />
-          <TextArea
-            id={`${item.id}-note`}
-            label={copy.noteLabel}
-            optionalMark
-            rows={3}
-            value={note}
-            placeholder={copy.notePlaceholder}
-            onChange={setNote}
-          />
-          <div className="inline-actions">
-            <button type="submit" className="btn btn-primary button-sm">
-              저장
-            </button>
-            <button type="button" className="btn btn-ghost button-sm" onClick={edit.close}>
-              취소
-            </button>
-          </div>
-        </form>
+        />
       </li>
     )
   }
 
   return (
-    <li className="question-item">
-      <div className="question-body">
-        <p className="body-2 question-text">
-          <span className="question-mark caption-3" aria-hidden="true">
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-4 py-3">
+      <div className="grid min-w-0 flex-[1_1_320px] gap-1">
+        <p className="body-2 whitespace-pre-wrap">
+          <span className="caption-3 mr-2 inline-block rounded-sm bg-muted px-1 align-[1px] text-muted-foreground" aria-hidden="true">
             Q{index + 1}
           </span>
-          <span className="visually-hidden">{name}: </span>
+          <span className="sr-only">{name}: </span>
           {item.question}
         </p>
         {item.note ? (
-          <p className="body-6 note-text">
-            <span className="visually-hidden">{copy.noteLabel}: </span>
+          <p className="body-6 whitespace-pre-wrap">
+            <span className="sr-only">{copy.noteLabel}: </span>
             {item.note}
           </p>
         ) : (
-          <p className="caption-2 text-muted">{copy.noteLabel} 없음</p>
+          <p className="caption-2 text-muted-foreground">{copy.noteLabel} 없음</p>
         )}
       </div>
-      <div className="item-actions">
-        <button
+      <div className="flex flex-wrap items-center gap-1">
+        <Button
           ref={edit.triggerRef}
-          type="button"
-          className="btn btn-ghost button-sm"
+          variant="ghost"
+          size="sm"
           aria-label={`${name} 수정: ${shorten(item.question)}`}
-          onClick={startEdit}
+          onClick={edit.open}
         >
           수정
-        </button>
-        <ConfirmDelete target={`${name}`} onConfirm={onDelete} />
+        </Button>
+        <ConfirmDelete target={name} onConfirm={onDelete} />
       </div>
     </li>
-  )
-}
-
-function AddQuestionForm({
-  idPrefix,
-  copy,
-  onAdd,
-}: {
-  idPrefix: string
-  copy: QuestionListCopy
-  onAdd: (question: string, note: string) => void
-}) {
-  const [question, setQuestion] = useState('')
-  const [note, setNote] = useState('')
-  const [error, setError] = useState('')
-  const questionRef = useRef<HTMLTextAreaElement>(null)
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!question.trim()) {
-      setError(`추가할 ${copy.questionLabel}을 입력해 주세요.`)
-      questionRef.current?.focus()
-      return
-    }
-    onAdd(question.trim(), note.trim())
-    setQuestion('')
-    setNote('')
-    setError('')
-    questionRef.current?.focus()
-  }
-
-  return (
-    <form className="add-form stack-form" noValidate onSubmit={submit} aria-label={copy.addLabel}>
-      <TextArea
-        id={`${idPrefix}-new-question`}
-        label={copy.questionLabel}
-        rows={2}
-        value={question}
-        placeholder={copy.questionPlaceholder}
-        textareaRef={questionRef}
-        error={error}
-        onChange={(value) => {
-          setQuestion(value)
-          setError('')
-        }}
-      />
-      <TextArea
-        id={`${idPrefix}-new-note`}
-        label={copy.noteLabel}
-        optionalMark
-        rows={2}
-        value={note}
-        placeholder={copy.notePlaceholder}
-        onChange={setNote}
-      />
-      <div className="inline-actions">
-        <button type="submit" className="btn btn-secondary button-sm">
-          <PlusIcon width={16} height={16} />
-          {copy.addLabel}
-        </button>
-      </div>
-    </form>
   )
 }

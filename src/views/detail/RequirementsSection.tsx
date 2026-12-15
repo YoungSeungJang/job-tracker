@@ -1,13 +1,20 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { ConfirmDelete } from '../../components/ConfirmDelete'
-import { SelectField, TextArea } from '../../components/Field'
-import { PlusIcon } from '../../components/Icons'
-import { useInlineEdit } from '../../hooks'
-import { KIND_LABEL, KIND_ORDER } from '../../labels'
-import type { Posting, Requirement, RequirementKind, UpdatePosting } from '../../types'
-import { createId } from '../../utils'
+import { useRef } from 'react'
+import { ConfirmDelete } from '@/components/confirm-delete'
+import { Button } from '@/components/ui/button'
+import { useInlineEdit } from '@/hooks/use-inline-edit'
+import { KIND_LABEL } from '@/labels'
+import { cn, SURFACE } from '@/lib/utils'
+import type { Posting, Requirement, RequirementKind, UpdatePosting } from '@/types'
+import { createId } from '@/utils'
+import { RequirementForm } from './forms'
+import { SectionHead } from './SectionHead'
 
-const KIND_OPTIONS = KIND_ORDER.map((kind) => ({ value: kind, label: KIND_LABEL[kind] }))
+const KIND_TONE: Record<RequirementKind, string> = {
+  qualification: 'border-kind-qualification text-planned-fg',
+  preferred: 'border-kind-preferred text-pending-fg',
+  competency: 'border-kind-competency text-applied-fg',
+  duty: 'border-input text-muted-foreground',
+}
 
 interface RequirementsSectionProps {
   posting: Posting
@@ -26,29 +33,28 @@ export function RequirementsSection({ posting, onUpdate }: RequirementsSectionPr
   }
 
   return (
-    <section className="card detail-section" aria-labelledby="section-requirements">
-      <div className="section-head">
-        <div className="section-title-row">
-          <h2 id="section-requirements" ref={headingRef} className="heading-6" tabIndex={-1}>
-            공고 요건과 내 경험
-          </h2>
-          {posting.requirements.length > 0 && (
-            <span className="caption-3 count-pill">
+    <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-requirements">
+      <SectionHead
+        id="section-requirements"
+        headingRef={headingRef}
+        title="공고 요건과 내 경험"
+        aside={
+          posting.requirements.length > 0 && (
+            <span className="caption-3 rounded-full bg-brand-soft px-2 py-0.5 text-primary">
               경험 연결 {linked}/{posting.requirements.length}
             </span>
-          )}
-        </div>
-        <p className="body-6 text-muted">
-          기업이 공고에서 원하는 자격과 역량을 적고, 이력서에서 강조할 내 경험을 요건마다 연결합니다.
-        </p>
-      </div>
+          )
+        }
+      >
+        기업이 공고에서 원하는 자격과 역량을 적고, 이력서에서 강조할 내 경험을 요건마다 연결합니다.
+      </SectionHead>
 
       {posting.requirements.length === 0 ? (
-        <p className="empty-inline body-6 text-muted">
+        <p className="body-6 rounded-xl border border-dashed border-input p-4 text-muted-foreground">
           아직 정리한 요건이 없습니다. 공고의 자격 요건이나 우대 사항을 한 줄씩 옮겨 적어 보세요.
         </p>
       ) : (
-        <ul className="requirement-list">
+        <ul className="grid gap-3">
           {posting.requirements.map((item, index) => (
             <RequirementItem
               key={item.id}
@@ -67,12 +73,15 @@ export function RequirementsSection({ posting, onUpdate }: RequirementsSectionPr
         </ul>
       )}
 
-      <AddRequirementForm
-        postingId={posting.id}
-        onAdd={(patch) =>
+      <RequirementForm
+        idPrefix={`new-req-${posting.id}`}
+        ariaLabel="요건 추가"
+        emptyMessage="추가할 요건 내용을 입력해 주세요."
+        mode={{ kind: 'add', submitLabel: '요건 추가' }}
+        onSubmit={(values) =>
           onUpdate(
-            (p) => ({ ...p, requirements: [...p.requirements, { id: createId(), ...patch }] }),
-            `${KIND_LABEL[patch.kind]} 항목을 추가했습니다.`,
+            (p) => ({ ...p, requirements: [...p.requirements, { id: createId(), ...values }] }),
+            `${KIND_LABEL[values.kind]} 항목을 추가했습니다.`,
           )
         }
       />
@@ -91,170 +100,55 @@ function RequirementItem({
   onSave: (patch: Omit<Requirement, 'id'>) => void
   onDelete: () => void
 }) {
-  const edit = useInlineEdit<HTMLTextAreaElement>()
-  const [kind, setKind] = useState<RequirementKind>(item.kind)
-  const [text, setText] = useState(item.text)
-  const [experience, setExperience] = useState(item.experience)
-  const [error, setError] = useState('')
+  const edit = useInlineEdit()
   const name = `요건 ${index + 1}`
-
-  const startEdit = () => {
-    setKind(item.kind)
-    setText(item.text)
-    setExperience(item.experience)
-    setError('')
-    edit.open()
-  }
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!text.trim()) {
-      setError('요건 내용을 입력해 주세요.')
-      edit.fieldRef.current?.focus()
-      return
-    }
-    onSave({ kind, text: text.trim(), experience: experience.trim() })
-    edit.close()
-  }
 
   if (edit.editing) {
     return (
-      <li className="requirement-item is-editing">
-        <form
-          className="stack-form"
-          noValidate
-          onSubmit={submit}
-          aria-label={`${name} 수정`}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') edit.close()
+      <li className="rounded-xl border border-primary p-4">
+        <RequirementForm
+          idPrefix={item.id}
+          ariaLabel={`${name} 수정`}
+          emptyMessage="요건 내용을 입력해 주세요."
+          defaultValues={{ kind: item.kind, text: item.text, experience: item.experience }}
+          mode={{ kind: 'edit', onCancel: edit.close }}
+          onSubmit={(values) => {
+            onSave(values)
+            edit.close()
           }}
-        >
-          <TextArea
-            id={`${item.id}-text`}
-            label="요건 내용"
-            rows={2}
-            value={text}
-            textareaRef={edit.fieldRef}
-            error={error}
-            onChange={(value) => {
-              setText(value)
-              setError('')
-            }}
-          />
-          <SelectField id={`${item.id}-kind`} label="구분" value={kind} options={KIND_OPTIONS} onChange={setKind} />
-          <TextArea
-            id={`${item.id}-experience`}
-            label="이력서에 연결할 내 경험"
-            optionalMark
-            rows={3}
-            value={experience}
-            placeholder="이 요건을 보여 줄 프로젝트, 성과, 수치를 적어 두세요."
-            onChange={setExperience}
-          />
-          <div className="inline-actions">
-            <button type="submit" className="btn btn-primary button-sm">
-              저장
-            </button>
-            <button type="button" className="btn btn-ghost button-sm" onClick={edit.close}>
-              취소
-            </button>
-          </div>
-        </form>
+        />
       </li>
     )
   }
 
   return (
-    <li className="requirement-item">
-      <div className="requirement-top">
-        <span className={`kind-tag kind-${item.kind} caption-3`}>{KIND_LABEL[item.kind]}</span>
-        <div className="item-actions">
-          <button
-            ref={edit.triggerRef}
-            type="button"
-            className="btn btn-ghost button-sm"
-            aria-label={`${name} 수정`}
-            onClick={startEdit}
-          >
+    <li className="grid gap-3 rounded-xl border border-border p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className={cn('caption-3 rounded-md border px-2 py-0.5', KIND_TONE[item.kind])}>{KIND_LABEL[item.kind]}</span>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button ref={edit.triggerRef} variant="ghost" size="sm" aria-label={`${name} 수정`} onClick={edit.open}>
             {item.experience ? '수정' : '경험 연결'}
-          </button>
+          </Button>
           <ConfirmDelete target={name} onConfirm={onDelete} />
         </div>
       </div>
-      <p className="body-2 requirement-text">
-        <span className="visually-hidden">{name}: </span>
+      <p className="body-2">
+        <span className="sr-only">{name}: </span>
         {item.text}
       </p>
-      <div className={`experience-box ${item.experience ? '' : 'is-empty'}`}>
-        <p className="caption-3 experience-label">이력서에 연결할 내 경험</p>
+      <div
+        className={cn(
+          'grid gap-1 rounded-lg border p-3',
+          item.experience ? 'border-transparent bg-brand-soft' : 'border-dashed border-input',
+        )}
+      >
+        <p className="caption-3 text-primary">이력서에 연결할 내 경험</p>
         {item.experience ? (
-          <p className="body-6 note-text">{item.experience}</p>
+          <p className="body-6 whitespace-pre-wrap">{item.experience}</p>
         ) : (
-          <p className="caption-2 text-muted">아직 연결한 경험이 없습니다. ‘경험 연결’을 눌러 적어 보세요.</p>
+          <p className="caption-2 text-muted-foreground">아직 연결한 경험이 없습니다. ‘경험 연결’을 눌러 적어 보세요.</p>
         )}
       </div>
     </li>
-  )
-}
-
-function AddRequirementForm({
-  postingId,
-  onAdd,
-}: {
-  postingId: string
-  onAdd: (patch: Omit<Requirement, 'id'>) => void
-}) {
-  const [kind, setKind] = useState<RequirementKind>('qualification')
-  const [text, setText] = useState('')
-  const [experience, setExperience] = useState('')
-  const [error, setError] = useState('')
-  const textRef = useRef<HTMLTextAreaElement>(null)
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!text.trim()) {
-      setError('추가할 요건 내용을 입력해 주세요.')
-      textRef.current?.focus()
-      return
-    }
-    onAdd({ kind, text: text.trim(), experience: experience.trim() })
-    setText('')
-    setExperience('')
-    setError('')
-    textRef.current?.focus()
-  }
-
-  return (
-    <form className="add-form stack-form" noValidate onSubmit={submit} aria-label="요건 추가">
-      <SelectField id={`new-req-kind-${postingId}`} label="구분" value={kind} options={KIND_OPTIONS} onChange={setKind} />
-      <TextArea
-        id={`new-req-text-${postingId}`}
-        label="요건 내용"
-        rows={2}
-        value={text}
-        placeholder="예: 데이터를 바탕으로 문제를 개선한 경험"
-        textareaRef={textRef}
-        error={error}
-        onChange={(value) => {
-          setText(value)
-          setError('')
-        }}
-      />
-      <TextArea
-        id={`new-req-exp-${postingId}`}
-        label="이력서에 연결할 내 경험"
-        optionalMark
-        rows={2}
-        value={experience}
-        placeholder="예: 출석 앱 응답 시간을 로그로 분석해 1.8초에서 0.4초로 줄임"
-        onChange={setExperience}
-      />
-      <div className="inline-actions">
-        <button type="submit" className="btn btn-secondary button-sm">
-          <PlusIcon width={16} height={16} />
-          요건 추가
-        </button>
-      </div>
-    </form>
   )
 }

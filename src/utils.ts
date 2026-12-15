@@ -1,3 +1,4 @@
+import { dayjs } from '@/lib/dayjs'
 import type { Posting, Stage, StageResult } from './types'
 
 export function createId(): string {
@@ -52,57 +53,29 @@ export function checkUrlInput(value: string): UrlCheck {
   return { ok: true, value: safe }
 }
 
-/* ───────── 날짜 ───────── */
+/* ───────── 날짜 (YYYY-MM-DD 문자열을 현지 날짜로 다룬다) ───────── */
 
-const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+const DATE_FORMAT = 'YYYY-MM-DD'
 
-export function parseLocalDate(value: string): Date | null {
-  const match = DATE_PATTERN.exec(value)
-  if (!match) return null
-  const [, y, m, d] = match
-  const date = new Date(Number(y), Number(m) - 1, Number(d))
-  if (
-    date.getFullYear() !== Number(y) ||
-    date.getMonth() !== Number(m) - 1 ||
-    date.getDate() !== Number(d)
-  ) {
-    return null
-  }
-  return date
+function parseLocalDate(value: string) {
+  const date = dayjs(value, DATE_FORMAT, true)
+  return date.isValid() ? date : null
 }
 
 export function isValidDateString(value: string): boolean {
   return parseLocalDate(value) !== null
 }
 
-export function toDateString(date: Date): string {
-  const y = date.getFullYear()
-  const m = String(date.getMonth() + 1).padStart(2, '0')
-  const d = String(date.getDate()).padStart(2, '0')
-  return `${y}-${m}-${d}`
-}
-
-export function addDays(base: Date, days: number): Date {
-  const next = new Date(base.getFullYear(), base.getMonth(), base.getDate())
-  next.setDate(next.getDate() + days)
-  return next
-}
-
-function startOfToday(): Date {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
+/** 오늘을 기준으로 며칠 뒤(음수면 며칠 전)의 날짜 문자열 */
+export function dateFromToday(days: number): string {
+  return dayjs().startOf('day').add(days, 'day').format(DATE_FORMAT)
 }
 
 export function formatDate(value: string): string {
   const date = parseLocalDate(value)
   if (!date) return ''
-  const sameYear = date.getFullYear() === new Date().getFullYear()
-  return new Intl.DateTimeFormat('ko-KR', {
-    year: sameYear ? undefined : 'numeric',
-    month: 'long',
-    day: 'numeric',
-    weekday: 'short',
-  }).format(date)
+  const sameYear = date.year() === dayjs().year()
+  return date.format(sameYear ? 'M월 D일 (ddd)' : 'YYYY년 M월 D일 (ddd)')
 }
 
 export type DeadlineTone = 'none' | 'past' | 'today' | 'soon' | 'later'
@@ -116,7 +89,7 @@ export interface DeadlineInfo {
 export function getDeadlineInfo(value: string): DeadlineInfo {
   const date = parseLocalDate(value)
   if (!date) return { tone: 'none', label: '마감일 없음', days: null }
-  const days = Math.round((date.getTime() - startOfToday().getTime()) / 86_400_000)
+  const days = date.diff(dayjs().startOf('day'), 'day')
   if (days < 0) return { tone: 'past', label: '마감 지남', days }
   if (days === 0) return { tone: 'today', label: '오늘 마감', days }
   if (days <= 7) return { tone: 'soon', label: `마감 ${days}일 전`, days }
@@ -145,12 +118,4 @@ export function summarizeStages(stages: Stage[]): StageSummary {
 
 export function postingTitle(posting: Pick<Posting, 'company' | 'role'>): string {
   return `${posting.company} ${posting.role}`
-}
-
-export function moveItem<T>(items: T[], from: number, to: number): T[] {
-  if (to < 0 || to >= items.length || from === to) return items
-  const next = items.slice()
-  const [moved] = next.splice(from, 1)
-  next.splice(to, 0, moved)
-  return next
 }

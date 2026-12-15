@@ -13,9 +13,18 @@
   - 서버 상태: TanStack Query(`@tanstack/react-query`), 클라이언트 상태: Jotai.
   - 폼과 검증: React Hook Form + Zod.
   - 날짜: dayjs, 드래그 앤 드롭: dnd-kit, 아이콘: lucide-react.
-- 확정된 백엔드 기술: NestJS + PostgreSQL.
+- 확정된 백엔드 기술: NestJS + PostgreSQL. 아직 구현하지 않았다.
 - Recoil은 개발이 중단됐고 React 19와 호환되지 않아 사용하지 않는다.
 - 미정: 인증 방식, ORM, 테스트 도구, 코드 포맷터, 배포 환경, 모노레포 내 프런트엔드·백엔드 구성.
+
+## Frontend conventions
+- 라우트는 `src/routes/`의 파일 기반 라우팅이다. `src/routeTree.gen.ts`는 Vite 플러그인이 만드는 파일이므로 직접 고치지 않고 함께 커밋한다.
+- 데이터는 `src/data/postings.ts`의 TanStack Query 훅으로만 읽고 쓴다. 지금은 localStorage가 원본이며, 백엔드가 생기면 queryFn과 mutationFn만 API 호출로 바꾼다.
+- 저장소에서 읽은 값과 폼 입력은 `src/data/schemas.ts`의 Zod 스키마로 검증한다.
+- 전체 현황의 검색·필터·정렬은 URL 검색 파라미터에 둔다. Jotai는 여러 화면이 함께 쓰는 UI 상태(`src/store/`)에만 쓴다.
+- shadcn 컴포넌트는 `pnpm dlx shadcn@latest add <이름>`으로 `src/components/ui/`에 추가하고, 프로젝트 디자인에 맞게 고쳐 쓴다.
+- 디자인 토큰과 글자 스타일(`heading-4`, `body-5` 등)은 `src/index.css`의 Tailwind `@theme`과 `@utility`에 있다.
+- 주소가 `/postings/123` 형식이므로 배포할 때 모든 경로를 `index.html`로 보내는 설정이 필요하다.
 
 ## Product scope
 - 현재 기획의 중심은 지원 예정·지원한 공고와 결과를 한눈에 보고, 공고 요건과 이력서 준비, 예상·실제 면접 질문을 공고에 연결해 정리하는 흐름이다. 첫 버전의 상세 범위는 `docs/README.md`에서 연결하는 제품 브리프에서 관리한다.
