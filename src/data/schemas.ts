@@ -17,7 +17,7 @@ export const STATUS_VALUES = ['planned', 'applied', 'closed'] as const satisfies
 export const RESULT_VALUES = ['pending', 'passed', 'failed'] as const satisfies readonly StageResult[]
 export const KIND_VALUES = ['qualification', 'preferred', 'competency', 'duty'] as const satisfies readonly RequirementKind[]
 const RESULT_FILTER_VALUES = ['all', ...RESULT_VALUES, 'none'] as const satisfies readonly ResultFilter[]
-const SORT_VALUES = ['deadline', 'updated', 'company'] as const satisfies readonly SortKey[]
+const SORT_VALUES = ['deadline', 'updated', 'company', 'manual'] as const satisfies readonly SortKey[]
 
 /* ───────── 저장소에서 읽은 값: 신뢰하지 않고 고칠 수 있는 값은 고친다 ─────────
    잘못된 필드는 기본값으로 바꾸고, 필수 값이 없는 항목은 목록에서 뺀다. */

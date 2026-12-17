@@ -3,11 +3,11 @@ import { ExternalLink } from 'lucide-react'
 import { useRef } from 'react'
 import { BackLink } from '@/components/back-link'
 import { ConfirmDelete } from '@/components/confirm-delete'
-import { DeadlineTag, ResultBadge, SampleBadge, StatusBadge } from '@/components/status-badges'
+import { DeadlineTag, SampleBadge, StageProgress, StatusBadge } from '@/components/status-badges'
 import { Button } from '@/components/ui/button'
 import { cn, SURFACE } from '@/lib/utils'
-import type { Posting, UpdatePosting } from '@/types'
-import { createId, formatDate, getDeadlineInfo, summarizeStages, toSafeHttpUrl } from '@/utils'
+import type { Posting, StageResult, UpdatePosting } from '@/types'
+import { createId, formatDate, getDeadlineInfo, toSafeHttpUrl } from '@/utils'
 import { InterviewsSection } from './detail/InterviewsSection'
 import { ProgressSection } from './detail/ProgressSection'
 import { QuestionList, type QuestionListCopy } from './detail/QuestionList'
@@ -27,14 +27,14 @@ const EXPECTED_COPY: QuestionListCopy = {
 interface PostingDetailProps {
   posting: Posting
   onUpdate: UpdatePosting
+  onRecordResult: (stageId: string, result: StageResult) => void
   onDelete: () => void
 }
 
-export function PostingDetail({ posting, onUpdate, onDelete }: PostingDetailProps) {
+export function PostingDetail({ posting, onUpdate, onRecordResult, onDelete }: PostingDetailProps) {
   const expectedHeadingRef = useRef<HTMLHeadingElement>(null)
   const safeUrl = toSafeHttpUrl(posting.url)
   const deadline = getDeadlineInfo(posting.deadline)
-  const summary = summarizeStages(posting.stages)
   const interviewQuestionCount = posting.interviews.reduce((sum, round) => sum + round.questions.length, 0)
 
   const jumpTo = (id: string) => {
@@ -71,12 +71,7 @@ export function PostingDetail({ posting, onUpdate, onDelete }: PostingDetailProp
         <div className="grid gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={posting.status} />
-            {summary.stage && (
-              <span className="caption-2 inline-flex items-center gap-2 text-muted-foreground">
-                {summary.stage.name}
-                <ResultBadge result={summary.result} />
-              </span>
-            )}
+            <StageProgress posting={posting} />
             {posting.isSample && <SampleBadge />}
           </div>
           <h1 id="page-title" className="heading-4" tabIndex={-1}>
@@ -145,7 +140,7 @@ export function PostingDetail({ posting, onUpdate, onDelete }: PostingDetailProp
       </nav>
 
       <div className="grid gap-6">
-        <ProgressSection posting={posting} onUpdate={onUpdate} />
+        <ProgressSection posting={posting} onUpdate={onUpdate} onRecordResult={onRecordResult} />
         <RequirementsSection posting={posting} onUpdate={onUpdate} />
 
         <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-expected">

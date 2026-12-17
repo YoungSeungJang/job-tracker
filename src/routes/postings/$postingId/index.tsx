@@ -13,7 +13,7 @@ function PostingDetailPage() {
   const { postingId } = Route.useParams()
   const posting = usePosting(postingId)
   const navigate = useNavigate()
-  const { update, remove } = usePostingActions()
+  const { update, remove, recordStageResult } = usePostingActions()
   useDocumentTitle(posting ? postingTitle(posting) : undefined)
 
   if (!posting) return <NotFound />
@@ -23,6 +23,7 @@ function PostingDetailPage() {
       key={posting.id}
       posting={posting}
       onUpdate={update(posting.id)}
+      onRecordResult={(stageId, result) => recordStageResult(posting, stageId, result)}
       onDelete={() => {
         remove(posting)
         void navigate({ to: '/' })

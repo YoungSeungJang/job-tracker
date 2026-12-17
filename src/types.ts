@@ -60,7 +60,7 @@ export interface Posting {
 export type UpdatePosting = (updater: (posting: Posting) => Posting, message: string) => void
 
 export type ResultFilter = 'all' | StageResult | 'none'
-export type SortKey = 'deadline' | 'updated' | 'company'
+export type SortKey = 'deadline' | 'updated' | 'company' | 'manual'
 
 /** 전체 현황의 검색 조건. URL 검색 파라미터로 관리한다. */
 export interface ListFilters {

@@ -16,7 +16,7 @@ import { useEffect, useRef } from 'react'
 import { ConfirmDelete } from '@/components/confirm-delete'
 import { SelectInput } from '@/components/select-field'
 import { ResultBadge } from '@/components/status-badges'
-import { RESULT_TONE } from '@/components/status-tones'
+import { passedKind, resultTone, type PassedKind } from '@/components/status-tones'
 import { StatusRadioGroup } from '@/components/status-radio-group'
 import { Button } from '@/components/ui/button'
 import { useInlineEdit } from '@/hooks/use-inline-edit'
@@ -33,12 +33,6 @@ const STATUS_WITH_PARTICLE: Record<ApplicationStatus, string> = {
   closed: '종료로',
 }
 
-const RESULT_WITH_PARTICLE: Record<StageResult, string> = {
-  pending: '대기로',
-  passed: '합격으로',
-  failed: '탈락으로',
-}
-
 const RESULT_OPTIONS = RESULT_ORDER.map((result) => ({ value: result, label: RESULT_LABEL[result] }))
 
 const STAGE_SUGGESTIONS = ['서류 전형', '코딩 테스트', '과제 전형', '인적성 검사', '1차 면접', '2차 면접', '최종 면접', '처우 협의']
@@ -49,9 +43,11 @@ const DRAG_INSTRUCTIONS =
 interface ProgressSectionProps {
   posting: Posting
   onUpdate: UpdatePosting
+  /** 전형 결과 저장. 서류 탈락으로 지원이 끝나는 경우 지원 상태 종료까지 한 번에 저장한다. */
+  onRecordResult: (stageId: string, result: StageResult) => void
 }
 
-export function ProgressSection({ posting, onUpdate }: ProgressSectionProps) {
+export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressSectionProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   /** 위·아래 버튼으로 옮긴 뒤 다시 포커스를 줄 버튼 id */
   const pendingFocus = useRef<string | null>(null)
@@ -126,7 +122,7 @@ export function ProgressSection({ posting, onUpdate }: ProgressSectionProps) {
   return (
     <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-progress">
       <SectionHead id="section-progress" headingRef={headingRef} title="진행 현황">
-        지원 상태와 전형별 결과는 서로 따로 저장됩니다.
+        지원 상태와 전형별 결과는 따로 저장됩니다. 후속 전형이 진행되기 전에 서류 탈락을 기록하면 지원 상태가 종료로 바뀔 수 있습니다. 안내에서 실행 취소할 수 있습니다.
       </SectionHead>
 
       <fieldset className="grid min-w-0 gap-2">
@@ -179,9 +175,8 @@ export function ProgressSection({ posting, onUpdate }: ProgressSectionProps) {
                     stage={stage}
                     index={index}
                     total={stages.length}
-                    onResult={(result) =>
-                      updateStage(stage.id, { result }, `${stage.name} 결과를 ${RESULT_WITH_PARTICLE[result]} 저장했습니다.`)
-                    }
+                    passedKind={passedKind(stage, stages)}
+                    onResult={(result) => onRecordResult(stage.id, result)}
                     onSave={(name, date) => updateStage(stage.id, { name, date }, `${name} 전형 정보를 저장했습니다.`)}
                     onMove={(direction) => moveStage(index, direction)}
                     onDelete={() => deleteStage(stage)}
@@ -217,13 +212,14 @@ interface StageItemProps {
   stage: Stage
   index: number
   total: number
+  passedKind: PassedKind
   onResult: (result: StageResult) => void
   onSave: (name: string, date: string) => void
   onMove: (direction: -1 | 1) => void
   onDelete: () => void
 }
 
-function StageItem({ stage, index, total, onResult, onSave, onMove, onDelete }: StageItemProps) {
+function StageItem({ stage, index, total, passedKind, onResult, onSave, onMove, onDelete }: StageItemProps) {
   const edit = useInlineEdit()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: stage.id,
@@ -242,7 +238,7 @@ function StageItem({ stage, index, total, onResult, onSave, onMove, onDelete }: 
       <span
         className={cn(
           'caption-3 mt-0.5 inline-flex size-6 items-center justify-center self-start rounded-full',
-          RESULT_TONE[stage.result],
+          resultTone(stage.result, passedKind),
         )}
         aria-hidden="true"
       >
@@ -274,7 +270,7 @@ function StageItem({ stage, index, total, onResult, onSave, onMove, onDelete }: 
           </div>
 
           <div className="col-start-2 flex flex-wrap items-center gap-2 min-[760px]:col-auto">
-            <ResultBadge result={stage.result} />
+            <ResultBadge result={stage.result} passedKind={passedKind} />
             <SelectInput
               aria-label={`${stage.name} 결과`}
               className="w-auto min-w-24"
