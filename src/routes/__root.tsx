@@ -109,11 +109,11 @@ function StatusBanners() {
       className={cn('mx-auto mt-6 grid max-w-[1120px] gap-3 px-4 sm:px-6', !saveError && !showLoadError && 'hidden')}
     >
       {saveError && (
-        <Alert role={undefined} className={cn(BANNER, 'border-danger-border bg-danger-soft text-failed-fg')}>
+        <Alert role={undefined} className={cn(BANNER, 'border-danger-border bg-danger-soft text-error')}>
           <CircleAlert className="mt-0.5 size-5 shrink-0" />
           <div className="grid flex-1 gap-0.5">
             <AlertTitle className="title-4">저장하지 못했습니다</AlertTitle>
-            <AlertDescription className="caption-2 text-failed-fg">{saveError}</AlertDescription>
+            <AlertDescription className="caption-2 text-foreground">{saveError}</AlertDescription>
           </div>
           <Button variant="secondary" size="sm" className="max-sm:w-full" onClick={retrySave}>
             다시 저장
@@ -121,11 +121,11 @@ function StatusBanners() {
         </Alert>
       )}
       {showLoadError && (
-        <Alert role={undefined} className={cn(BANNER, 'border-warning-border bg-warning-soft text-pending-fg')}>
+        <Alert role={undefined} className={cn(BANNER, 'border-warning-border bg-warning-soft text-warning-fg')}>
           <CircleAlert className="mt-0.5 size-5 shrink-0" />
           <div className="grid flex-1 gap-0.5">
             <AlertTitle className="title-4">저장된 기록을 불러오는 중 문제가 생겼습니다</AlertTitle>
-            <AlertDescription className="caption-2 text-pending-fg">{loadError}</AlertDescription>
+            <AlertDescription className="caption-2 text-foreground">{loadError}</AlertDescription>
           </div>
           <Button
             variant="outline"
@@ -144,9 +144,9 @@ function StatusBanners() {
 function BrandMark() {
   return (
     <svg className="shrink-0" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-      <rect width="28" height="28" rx="8" fill="#2F5D57" />
-      <path d="M8 10h12M8 14h8M8 18h5" stroke="#F4F1EA" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="19.5" cy="18" r="2.5" fill="#E9C98B" />
+      <rect width="28" height="28" rx="8" className="fill-ink" />
+      <path d="M8 10h12M8 14h8M8 18h5" className="stroke-surface" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="19.5" cy="18" r="2.5" className="fill-surface" />
     </svg>
   )
 }

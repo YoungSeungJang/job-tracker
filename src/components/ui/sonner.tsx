@@ -4,7 +4,7 @@ import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="dark"
+      theme="light"
       position="bottom-center"
       className="toaster group"
       icons={{
@@ -28,13 +28,16 @@ const Toaster = ({ ...props }: ToasterProps) => {
         {
           "--normal-bg": "var(--color-toast)",
           "--normal-text": "var(--color-toast-fg)",
-          "--normal-border": "var(--color-toast)",
+          "--normal-border": "var(--color-toast-border)",
           "--border-radius": "var(--radius-xl)",
         } as React.CSSProperties
       }
       toastOptions={{
         classNames: {
           toast: "cn-toast body-5",
+          // 실행 취소 같은 동작 버튼은 주요 버튼과 같은 잉크 면 + 라임 글자
+          actionButton:
+            "button-sm min-h-8! rounded-md! bg-primary! px-3! text-primary-foreground! transition-colors duration-300 ease-smooth hover:bg-ink-hover!",
         },
       }}
       {...props}

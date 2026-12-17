@@ -83,7 +83,7 @@ export function PostingForm({ mode, posting, cancelLink, onSubmit }: PostingForm
         className={cn(SURFACE, 'grid gap-6')}
       >
           {errorCount > 0 && (
-            <p id="form-error-summary" className="body-5 rounded-lg bg-danger-soft px-4 py-3 text-failed-fg">
+            <p id="form-error-summary" className="body-5 rounded-lg bg-danger-soft px-4 py-3 text-error">
               입력 내용을 확인해 주세요. 고칠 항목이 {errorCount}개 있습니다.
             </p>
           )}

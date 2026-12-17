@@ -12,15 +12,17 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-brand-hover",
+        // 주요 버튼: 잉크 면 + 라임 글자
+        default: "bg-primary text-primary-foreground hover:bg-ink-hover",
+        // 보조 버튼: 흰 면 + 강한 테두리 + 잉크 글자
         secondary: "border-input bg-card text-foreground hover:bg-muted",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
-        destructive: "bg-destructive text-white hover:bg-danger-hover focus-visible:ring-destructive",
-        "destructive-ghost":
-          "text-destructive hover:bg-danger-soft hover:text-danger-hover focus-visible:ring-destructive",
+        // 빨강은 오류 표시에만 쓰므로 삭제 동작은 잉크 계열로 두고 문구로 구분한다.
+        destructive: "bg-ink text-surface hover:bg-ink-hover",
+        "destructive-ghost": "text-ink-secondary hover:bg-muted hover:text-foreground",
         outline:
           "border-border bg-card text-muted-foreground enabled:hover:bg-muted enabled:hover:text-foreground",
-        link: "text-primary underline-offset-3 hover:text-brand-hover hover:underline",
+        link: "text-primary underline-offset-3 hover:text-ink-hover hover:underline",
       },
       size: {
         default: "min-h-10 px-3 py-2 button-md",

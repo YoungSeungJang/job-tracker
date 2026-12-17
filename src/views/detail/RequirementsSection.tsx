@@ -139,7 +139,7 @@ function RequirementItem({
       <div
         className={cn(
           'grid gap-1 rounded-lg border p-3',
-          item.experience ? 'border-transparent bg-brand-soft' : 'border-dashed border-input',
+          item.experience ? 'border-transparent bg-muted' : 'border-dashed border-input',
         )}
       >
         <p className="caption-3 text-primary">이력서에 연결할 내 경험</p>

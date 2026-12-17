@@ -57,7 +57,7 @@ function FieldMark({ optional, children }: { optional?: boolean; children: React
     <span
       className={cn(
         'caption-4 rounded-full px-2',
-        optional ? 'bg-muted text-muted-foreground' : 'bg-brand-soft text-primary',
+        optional ? 'bg-muted text-muted-foreground' : 'border border-input text-foreground',
       )}
     >
       {children}
