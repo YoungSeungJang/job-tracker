@@ -1,13 +1,12 @@
-import type { Posting } from './types'
-import { addDays, createId, nowIso, toDateString } from './utils'
+import type { Posting } from '@/types'
+import { createId, dateFromToday, nowIso } from '@/utils'
 
 /**
  * 시연용 예시 공고. 회사와 내용은 모두 가상이며 isSample로 표시된다.
  * 날짜는 불러오는 날을 기준으로 계산해 항상 현실적인 간격을 유지한다.
  */
 export function createSamplePostings(): Posting[] {
-  const today = new Date()
-  const day = (offset: number) => toDateString(addDays(today, offset))
+  const day = dateFromToday
   const stamp = nowIso()
   const id = createId
 

@@ -1,204 +1,157 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { TextField } from '../components/Field'
-import { ArrowLeftIcon } from '../components/Icons'
-import { STATUS_HINT, STATUS_LABEL, STATUS_ORDER } from '../labels'
-import type { ApplicationStatus, Posting } from '../types'
-import { checkUrlInput, isValidDateString } from '../utils'
-
-export interface PostingFormValues {
-  company: string
-  role: string
-  url: string
-  deadline: string
-  status: ApplicationStatus
-}
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Link, type LinkProps } from '@tanstack/react-router'
+import { useRef, type FormEvent } from 'react'
+import { Controller, useForm } from 'react-hook-form'
+import { BackLink } from '@/components/back-link'
+import { FormField } from '@/components/form-field'
+import { StatusRadioGroup } from '@/components/status-radio-group'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { cn, SURFACE } from '@/lib/utils'
+import { postingFormSchema, type PostingFormInput, type PostingFormValues } from '@/data/schemas'
+import type { Posting } from '@/types'
 
 interface PostingFormProps {
   mode: 'new' | 'edit'
   posting?: Posting
-  cancelHref: string
+  /** 취소와 뒤로 가기 링크의 목적지 */
+  cancelLink: LinkProps
   onSubmit: (values: PostingFormValues) => void
 }
 
-type Errors = Partial<Record<'company' | 'role' | 'url' | 'deadline', string>>
+const DEADLINE_INCOMPLETE = '날짜를 끝까지 입력하거나 지운 뒤 다시 저장해 주세요.'
 
-export function PostingForm({ mode, posting, cancelHref, onSubmit }: PostingFormProps) {
-  const [company, setCompany] = useState(posting?.company ?? '')
-  const [role, setRole] = useState(posting?.role ?? '')
-  const [url, setUrl] = useState(posting?.url ?? '')
-  const [deadline, setDeadline] = useState(posting?.deadline ?? '')
-  const [status, setStatus] = useState<ApplicationStatus>(posting?.status ?? 'planned')
-  const [errors, setErrors] = useState<Errors>({})
+export function PostingForm({ mode, posting, cancelLink, onSubmit }: PostingFormProps) {
+  const deadlineRef = useRef<HTMLInputElement | null>(null)
+  const {
+    register,
+    control,
+    handleSubmit,
+    setError,
+    setFocus,
+    formState: { errors },
+  } = useForm<PostingFormInput, unknown, PostingFormValues>({
+    resolver: zodResolver(postingFormSchema),
+    defaultValues: {
+      company: posting?.company ?? '',
+      role: posting?.role ?? '',
+      url: posting?.url ?? '',
+      deadline: posting?.deadline ?? '',
+      status: posting?.status ?? 'planned',
+    },
+  })
 
-  const companyRef = useRef<HTMLInputElement>(null)
-  const roleRef = useRef<HTMLInputElement>(null)
-  const urlRef = useRef<HTMLInputElement>(null)
-  const deadlineRef = useRef<HTMLInputElement>(null)
-
-  const clearError = (key: keyof Errors) => {
-    if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }))
-  }
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const next: Errors = {}
-    if (!company.trim()) next.company = '회사명을 입력해 주세요.'
-    if (!role.trim()) next.role = '직무를 입력해 주세요. 예: 백엔드 개발자'
-    const urlCheck = checkUrlInput(url)
-    if (!urlCheck.ok) next.url = urlCheck.message
-    if (deadlineRef.current?.validity.badInput || (deadline && !isValidDateString(deadline))) {
-      next.deadline = '날짜를 끝까지 입력하거나 지운 뒤 다시 저장해 주세요.'
-    }
-    setErrors(next)
-
-    const order: [keyof Errors, HTMLInputElement | null][] = [
-      ['company', companyRef.current],
-      ['role', roleRef.current],
-      ['url', urlRef.current],
-      ['deadline', deadlineRef.current],
-    ]
-    const firstInvalid = order.find(([key]) => next[key])
-    if (firstInvalid) {
-      firstInvalid[1]?.focus()
-      return
-    }
-
-    onSubmit({
-      company: company.trim(),
-      role: role.trim(),
-      url: urlCheck.ok ? urlCheck.value : '',
-      deadline,
-      status,
-    })
-  }
-
-  const errorCount = Object.values(errors).filter(Boolean).length
+  const deadlineField = register('deadline')
+  const errorCount = Object.keys(errors).length
   const title = mode === 'new' ? '공고 등록' : '기본 정보 수정'
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    // 날짜 칸을 일부만 채우면 브라우저가 빈 값으로 넘기므로 입력 칸의 상태를 따로 확인한다.
+    const deadlineIncomplete = deadlineRef.current?.validity.badInput ?? false
+    void handleSubmit((values) => {
+      if (deadlineIncomplete) {
+        setError('deadline', { message: DEADLINE_INCOMPLETE })
+        setFocus('deadline')
+        return
+      }
+      onSubmit(values)
+    })(event)
+  }
 
   return (
     <div className="page page-narrow">
-      <a className="back-link body-5" href={cancelHref}>
-        <ArrowLeftIcon width={18} height={18} />
-        {mode === 'new' ? '전체 현황으로' : '공고 상세로'}
-      </a>
+      <BackLink {...cancelLink}>{mode === 'new' ? '전체 현황으로' : '공고 상세로'}</BackLink>
 
-      <header className="page-heading">
+      <header className="grid max-w-[680px] gap-2">
         <h1 id="page-title" className="heading-4" tabIndex={-1}>
           {title}
         </h1>
-        <p className="body-6 text-muted">
+        <p className="body-6 text-muted-foreground">
           {mode === 'new'
             ? '회사명과 직무만 있으면 등록할 수 있습니다. 공고 요건과 면접 질문은 등록 후 상세 화면에서 정리합니다.'
             : `${posting?.company ?? ''} 공고의 기본 정보를 고칩니다.`}
         </p>
         {posting?.isSample && (
-          <p className="caption-2 sample-inline">이 공고는 시연용 예시입니다. 수정해도 ‘예시’ 표시는 유지됩니다.</p>
+          <p className="caption-2 text-sample-fg">이 공고는 시연용 예시입니다. 수정해도 ‘예시’ 표시는 유지됩니다.</p>
         )}
       </header>
 
-      <form className="card form-card" noValidate onSubmit={handleSubmit} aria-describedby={errorCount ? 'form-error-summary' : undefined}>
-        {errorCount > 0 && (
-          <p id="form-error-summary" className="form-error-summary body-5">
-            입력 내용을 확인해 주세요. 고칠 항목이 {errorCount}개 있습니다.
-          </p>
-        )}
-
-        <div className="form-grid">
-          <TextField
-            id="posting-company"
-            label="회사명"
-            required
-            value={company}
-            maxLength={100}
-            autoComplete="organization"
-            inputRef={companyRef}
-            error={errors.company}
-            onChange={(value) => {
-              setCompany(value)
-              clearError('company')
-            }}
-          />
-          <TextField
-            id="posting-role"
-            label="직무"
-            required
-            value={role}
-            maxLength={100}
-            placeholder="예: 백엔드 개발자"
-            inputRef={roleRef}
-            error={errors.role}
-            onChange={(value) => {
-              setRole(value)
-              clearError('role')
-            }}
-          />
-          <TextField
-            id="posting-url"
-            label="공고 URL"
-            optionalMark
-            type="url"
-            inputMode="url"
-            value={url}
-            maxLength={2000}
-            placeholder="https://"
-            hint="http:// 또는 https:// 주소만 저장합니다. 주소만 적으면 https://를 붙여 저장합니다."
-            inputRef={urlRef}
-            error={errors.url}
-            onChange={(value) => {
-              setUrl(value)
-              clearError('url')
-            }}
-          />
-          <TextField
-            id="posting-deadline"
-            label="마감일"
-            optionalMark
-            type="date"
-            value={deadline}
-            hint="상시 채용이면 비워 두세요."
-            inputRef={deadlineRef}
-            error={errors.deadline}
-            onChange={(value) => {
-              setDeadline(value)
-              clearError('deadline')
-            }}
-          />
-        </div>
-
-        {mode === 'new' && (
-          <fieldset className="fieldset" aria-describedby="status-hint">
-            <legend className="field-label title-4">지원 상태</legend>
-            <p className="field-hint caption-2" id="status-hint">
-              전형 결과와는 따로 관리합니다. 등록 후 언제든 바꿀 수 있습니다.
+      <form
+        noValidate
+        onSubmit={submit}
+        aria-describedby={errorCount ? 'form-error-summary' : undefined}
+        className={cn(SURFACE, 'grid gap-6')}
+      >
+          {errorCount > 0 && (
+            <p id="form-error-summary" className="body-5 rounded-lg bg-danger-soft px-4 py-3 text-error">
+              입력 내용을 확인해 주세요. 고칠 항목이 {errorCount}개 있습니다.
             </p>
-            <div className="segmented">
-              {STATUS_ORDER.map((value) => (
-                <label key={value} className="segment">
-                  <input
-                    type="radio"
-                    name="new-status"
-                    value={value}
-                    checked={status === value}
-                    onChange={() => setStatus(value)}
-                  />
-                  <span className="segment-face">
-                    <span className="body-5">{STATUS_LABEL[value]}</span>
-                    <span className="caption-5 text-muted">{STATUS_HINT[value]}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        )}
+          )}
 
-        <div className="form-actions">
-          <a className="btn btn-ghost button-md" href={cancelHref}>
-            취소
-          </a>
-          <button type="submit" className="btn btn-primary button-md">
-            {mode === 'new' ? '공고 등록하기' : '변경 내용 저장'}
-          </button>
-        </div>
+          <div className="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+            <FormField id="posting-company" label="회사명" required error={errors.company?.message}>
+              {(control) => <Input {...control} maxLength={100} autoComplete="organization" required {...register('company')} />}
+            </FormField>
+            <FormField id="posting-role" label="직무" required error={errors.role?.message}>
+              {(control) => (
+                <Input {...control} maxLength={100} placeholder="예: 백엔드 개발자" required {...register('role')} />
+              )}
+            </FormField>
+            <FormField
+              id="posting-url"
+              label="공고 URL"
+              optional
+              hint="http:// 또는 https:// 주소만 저장합니다. 주소만 적으면 https://를 붙여 저장합니다."
+              error={errors.url?.message}
+            >
+              {(control) => (
+                <Input {...control} type="url" inputMode="url" maxLength={2000} placeholder="https://" {...register('url')} />
+              )}
+            </FormField>
+            <FormField id="posting-deadline" label="마감일" optional hint="상시 채용이면 비워 두세요." error={errors.deadline?.message}>
+              {(control) => (
+                <Input
+                  {...control}
+                  type="date"
+                  {...deadlineField}
+                  ref={(element) => {
+                    deadlineField.ref(element)
+                    deadlineRef.current = element
+                  }}
+                />
+              )}
+            </FormField>
+          </div>
+
+          {mode === 'new' && (
+            <fieldset className="grid min-w-0 gap-2" aria-describedby="status-hint">
+              <legend id="status-legend" className="title-4 mb-2">
+                지원 상태
+              </legend>
+              <p className="caption-2 text-muted-foreground" id="status-hint">
+                전형 결과와는 따로 관리합니다. 등록 후 언제든 바꿀 수 있습니다.
+              </p>
+              <Controller
+                control={control}
+                name="status"
+                render={({ field }) => (
+                  <StatusRadioGroup
+                    idPrefix="new-status"
+                    value={field.value}
+                    onChange={field.onChange}
+                    labelledBy="status-legend"
+                  />
+                )}
+              />
+            </fieldset>
+          )}
+
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" asChild>
+              <Link {...cancelLink}>취소</Link>
+            </Button>
+            <Button type="submit">{mode === 'new' ? '공고 등록하기' : '변경 내용 저장'}</Button>
+          </div>
       </form>
     </div>
   )

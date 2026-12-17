@@ -1,227 +1,372 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
 /* ───────── 디자인 토큰 ─────────
    간격, 반경, 글자 크기는 landing-page-design 스킬의 표에 있는 값만 사용한다.
-   브랜드 색은 아직 확정 전이므로 프로토타입용 차분한 중립 팔레트를 쓴다. */
-:root {
-  /* 간격 */
-  --space-25: 2px;
-  --space-50: 4px;
-  --space-75: 8px;
-  --space-100: 12px;
-  --space-200: 16px;
-  --space-300: 24px;
-  --space-400: 32px;
-  --space-500: 40px;
-  --space-600: 48px;
-  --space-700: 64px;
-  --space-800: 80px;
-  --space-900: 96px;
+   간격은 Tailwind 기본 단계(1 = 4px)를 그대로 쓴다. 예: space-75(8px) → 2, space-200(16px) → 4.
+   색은 ‘잉크와 라임’ 라이트 팔레트다. 16진 색 값은 이 파일의 :root에만 두고,
+   컴포넌트는 아래 @theme이 만든 유틸리티(bg-ink, text-lime-text 등)만 사용한다.
+   - 화면 대부분은 무채색. 라임은 주요 버튼, 선택 표시, 최종 합격에 아껴 쓴다.
+   - 흰 바탕 위에 생라임(lime) 글자나 얇은 선을 쓰지 않는다. 라임 글자는 잉크 면 위에서만.
+   - 빨강은 오류와 당일·지난 마감 배지에만 쓴다. 불합격은 회색이다. */
 
-  /* 반경 (Tailwind 단계) */
+@theme inline {
+  /* 잉크와 라임 원색 */
+  --color-canvas: var(--palette-canvas);
+  --color-surface: var(--palette-surface);
+  --color-surface-muted: var(--palette-surface-muted);
+  --color-line: var(--palette-line);
+  --color-line-strong: var(--palette-line-strong);
+  --color-ink: var(--palette-ink);
+  --color-ink-hover: var(--palette-ink-hover);
+  --color-ink-secondary: var(--palette-ink-secondary);
+  --color-ink-muted: var(--palette-ink-muted);
+  --color-lime: var(--palette-lime);
+  --color-lime-hover: var(--palette-lime-hover);
+  --color-lime-subtle: var(--palette-lime-subtle);
+  --color-lime-text: var(--palette-lime-text);
+  --color-error: var(--palette-error);
+  --color-error-soft: var(--palette-error-soft);
+
+  /* 상태 배지 톤 (배경 / 글자) */
+  --color-tone-interest: var(--palette-tone-interest);
+  --color-tone-interest-fg: var(--palette-tone-interest-fg);
+  --color-tone-submitted: var(--palette-tone-submitted);
+  --color-tone-submitted-fg: var(--palette-tone-submitted-fg);
+  --color-tone-doc-pass: var(--palette-tone-doc-pass);
+  --color-tone-doc-pass-fg: var(--palette-tone-doc-pass-fg);
+  --color-tone-interview: var(--palette-tone-interview);
+  --color-tone-interview-fg: var(--palette-tone-interview-fg);
+  --color-tone-final: var(--palette-tone-final);
+  --color-tone-final-fg: var(--palette-tone-final-fg);
+  --color-tone-rejected: var(--palette-tone-rejected);
+  --color-tone-rejected-fg: var(--palette-tone-rejected-fg);
+
+  /* 마감 배지: 1~3일 전 / 당일·지남 */
+  --color-due-soon: var(--palette-due-soon);
+  --color-due-soon-fg: var(--palette-due-soon-fg);
+  --color-due-urgent: var(--palette-due-urgent);
+  --color-due-urgent-fg: var(--palette-due-urgent-fg);
+
+  --font-sans: "Geist Variable", "Manrope", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic",
+    system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  /* shadcn 의미 색 */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* 반경 (Tailwind 단계 고정값) */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 12px;
   --radius-2xl: 16px;
-  --radius-full: 9999px;
-
-  /* 색 */
-  --color-bg: #f6f5f1;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f1efea;
-  --color-surface-translucent: rgb(255 255 255 / 0.82);
-  --color-border: #e3e0d8;
-  --color-border-strong: #c9c5ba;
-  --color-text: #1d1f1e;
-  --color-text-muted: #595d5a;
-  --color-accent: #2f5d57;
-  --color-accent-hover: #264c47;
-  --color-accent-soft: #e4eeec;
-  --color-focus: #2f5d57;
-  --color-danger: #a33a2c;
-  --color-danger-hover: #8b2f23;
-  --color-danger-soft: #f9e9e6;
-  --color-warning-soft: #f8f0dc;
-  --color-warning-border: #e0cd9b;
-
-  --status-planned-bg: #e8edf6;
-  --status-planned-fg: #2e4a78;
-  --status-planned-dot: #5b7bb5;
-  --status-applied-bg: #e2f0ec;
-  --status-applied-fg: #1f5a4f;
-  --status-applied-dot: #3d8b7a;
-  --status-closed-bg: #ecebe7;
-  --status-closed-fg: #4a4b47;
-  --status-closed-dot: #8a8b85;
-
-  --result-pending-bg: #f7eed8;
-  --result-pending-fg: #6b5012;
-  --result-pending-dot: #c29a3a;
-  --result-passed-bg: #e3f0e2;
-  --result-passed-fg: #2b5e2e;
-  --result-passed-dot: #4e9a52;
-  --result-failed-bg: #f6e5e2;
-  --result-failed-fg: #8a3024;
-  --result-failed-dot: #c9604f;
-
-  --sample-bg: #eeeaf6;
-  --sample-fg: #4d3f7a;
-  --sample-border: #a99dcf;
+  --radius-4xl: 9999px;
 
   /* 모션 */
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --duration-color: 300ms;
-  --duration-move: 500ms;
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
 
-  --font-sans: 'Geist', 'Manrope', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', 'Malgun Gothic', system-ui,
-    sans-serif;
+/* 기존 화면이 쓰던 의미 이름. 값은 모두 위의 원색을 가리킨다. */
+@theme inline {
+  --color-surface-hover: var(--palette-canvas);
+  --color-brand-hover: var(--palette-ink-hover);
+  /* 선택 표시용 옅은 라임. 글자는 잉크나 lime-text와 함께 쓴다. */
+  --color-brand-soft: var(--palette-lime-subtle);
+  --color-danger-hover: var(--palette-due-urgent-fg);
+  --color-danger-soft: var(--palette-error-soft);
+  --color-danger-border: var(--palette-error-border);
+  --color-warning-soft: var(--palette-due-soon);
+  --color-warning-fg: var(--palette-due-soon-fg);
+  --color-warning-border: var(--palette-warning-border);
+  --color-placeholder: var(--palette-ink-muted);
+  --color-input-hover: var(--palette-ink-muted);
+
+  /* 지원 상태: 지원 예정 = 관심, 지원 중 = 지원 완료, 종료 = 무채색 */
+  --color-planned-soft: var(--palette-tone-interest);
+  --color-planned-fg: var(--palette-tone-interest-fg);
+  --color-planned: var(--palette-ink-muted);
+  --color-applied-soft: var(--palette-tone-submitted);
+  --color-applied-fg: var(--palette-tone-submitted-fg);
+  --color-applied: var(--palette-ink-hover);
+  --color-closed-soft: var(--palette-tone-rejected);
+  --color-closed-fg: var(--palette-tone-rejected-fg);
+  --color-closed: var(--palette-line-strong);
+
+  /* 전형 결과: 대기 = 흰 면과 테두리, 합격 = 서류 합격 톤, 탈락 = 불합격 회색 */
+  --color-pending-soft: var(--palette-surface);
+  --color-pending-fg: var(--palette-ink-secondary);
+  --color-pending: var(--palette-line-strong);
+  --color-passed-soft: var(--palette-tone-doc-pass);
+  --color-passed-fg: var(--palette-tone-doc-pass-fg);
+  --color-passed: var(--palette-lime-text);
+  --color-failed-soft: var(--palette-tone-rejected);
+  --color-failed-fg: var(--palette-tone-rejected-fg);
+  --color-failed: var(--palette-line-strong);
+
+  /* 예시 데이터: 무채색 점선으로 실제 기록과 구분 */
+  --color-sample-soft: var(--palette-surface);
+  --color-sample-fg: var(--palette-ink-secondary);
+  --color-sample-border: var(--palette-line-strong);
+
+  /* 요건 구분 테두리 */
+  --color-kind-qualification: var(--palette-line-strong);
+  --color-kind-preferred: var(--palette-line-strong);
+  --color-kind-competency: var(--palette-line-strong);
+
+  /* 성공 안내 */
+  --color-toast: var(--palette-lime-subtle);
+  --color-toast-fg: var(--palette-lime-text);
+  --color-toast-border: var(--palette-toast-border);
+  --color-toast-icon: var(--palette-lime-text);
+}
+
+:root {
+  /* ── 잉크와 라임 원색 (라이트) ── */
+  --palette-canvas: #f6f7f9;
+  --palette-surface: #ffffff;
+  --palette-surface-muted: #eff1f4;
+  --palette-line: #e3e6ea;
+  --palette-line-strong: #c9cdd4;
+  --palette-ink: #1b1e24;
+  --palette-ink-hover: #2c313a;
+  --palette-ink-secondary: #4a4f57;
+  --palette-ink-muted: #646a73;
+  --palette-lime: #c5ee4f;
+  --palette-lime-hover: #b4e03a;
+  --palette-lime-subtle: #eef9cf;
+  --palette-lime-text: #4d6b0f;
+  --palette-toast-border: #dcefa6;
+
+  --palette-error: #d92d20;
+  --palette-error-soft: #fef3f2;
+  --palette-error-border: #fecdca;
+  --palette-warning-border: #f2d9a2;
+
+  --palette-tone-interest: #f1f2f4;
+  --palette-tone-interest-fg: #4a4f57;
+  --palette-tone-submitted: #e6e9ee;
+  --palette-tone-submitted-fg: #2c313a;
+  --palette-tone-doc-pass: #f3fbdf;
+  --palette-tone-doc-pass-fg: #4d6b0f;
+  --palette-tone-interview: #e2f5a8;
+  --palette-tone-interview-fg: #3d4a12;
+  --palette-tone-final: #c5ee4f;
+  --palette-tone-final-fg: #1b1e24;
+  --palette-tone-rejected: #f6f7f8;
+  --palette-tone-rejected-fg: #646a73;
+
+  --palette-due-soon: #fff4db;
+  --palette-due-soon-fg: #8a5a00;
+  --palette-due-urgent: #fdecec;
+  --palette-due-urgent-fg: #b42318;
+
+  /* ── 디자인 명세의 변수 이름: 위 원색의 별칭 ── */
+  --color-bg: var(--palette-canvas);
+  --color-border-strong: var(--palette-line-strong);
+  --color-text-primary: var(--palette-ink);
+  --color-text-secondary: var(--palette-ink-secondary);
+  --color-text-muted: var(--palette-ink-muted);
+
+  /* ── shadcn 의미 색: 원색을 참조 ── */
+  --background: var(--palette-canvas);
+  --foreground: var(--palette-ink);
+  --card: var(--palette-surface);
+  --card-foreground: var(--palette-ink);
+  --popover: var(--palette-surface);
+  --popover-foreground: var(--palette-ink);
+  /* 주요 버튼: 잉크 면 + 라임 글자 */
+  --primary: var(--palette-ink);
+  --primary-foreground: var(--palette-lime);
+  --secondary: var(--palette-surface-muted);
+  --secondary-foreground: var(--palette-ink);
+  --muted: var(--palette-surface-muted);
+  --muted-foreground: var(--palette-ink-muted);
+  --accent: var(--palette-surface-muted);
+  --accent-foreground: var(--palette-ink);
+  --destructive: var(--palette-error);
+  --border: var(--palette-line);
+  --input: var(--palette-line-strong);
+  /* 포커스: 잉크 2px, 간격 2px */
+  --ring: var(--palette-ink);
+  --radius: 8px;
 
   color-scheme: light;
-  font-family: var(--font-sans);
-  font-size: 16px;
-  line-height: 1.5rem;
-  font-weight: 400;
-  color: var(--color-text);
-  background-color: var(--color-bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html {
-  scroll-padding-top: var(--space-900);
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-  word-break: keep-all;
-  overflow-wrap: anywhere;
-}
-
-h1,
-h2,
-h3,
-p,
-ol,
-ul,
-dl,
-dd,
-figure,
-fieldset {
-  margin: 0;
-}
-
-ol,
-ul {
-  padding: 0;
-  list-style: none;
-}
-
-fieldset {
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-legend {
-  padding: 0;
-}
-
-button,
-input,
-select,
-textarea {
-  font: inherit;
-  color: inherit;
-  letter-spacing: inherit;
-}
-
-button {
-  cursor: pointer;
-}
-
-a {
-  color: inherit;
-}
-
-h1,
-h2,
-h3 {
-  text-wrap: balance;
-}
-
-p,
-li,
-dd {
-  text-wrap: pretty;
-}
-
-strong {
-  font-weight: 600;
-}
-
-:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-/* 화면 전환 시 프로그램으로 포커스를 받는 제목은 테두리를 그리지 않는다 */
-[tabindex='-1']:focus {
-  outline: none;
-}
-
-.visually-hidden {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0 0 0 0) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
 }
 
 /* ───────── 텍스트 스타일 (스킬 B1 이름 그대로) ───────── */
-.heading-4 { font-size: 1.875rem; line-height: 2.25rem; font-weight: 600; letter-spacing: -0.01em; }
-.heading-5 { font-size: 1.5rem; line-height: 2rem; font-weight: 600; letter-spacing: -0.01em; }
-.heading-6 { font-size: 1.25rem; line-height: 1.75rem; font-weight: 600; }
-.title-2 { font-size: 1.125rem; line-height: 1.75rem; font-weight: 500; }
-.title-3 { font-size: 1rem; line-height: 1.5rem; font-weight: 500; }
-.title-4 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
-.body-2 { font-size: 1rem; line-height: 1.5rem; font-weight: 500; }
-.body-3 { font-size: 1rem; line-height: 1.5rem; font-weight: 400; }
-.body-4 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
-.body-5 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }
-.body-6 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 400; }
-.button-md { font-size: 1rem; line-height: 1.5rem; font-weight: 600; }
-.button-sm { font-size: 0.875rem; line-height: 1.25rem; font-weight: 600; }
-.caption-2 { font-size: 0.875rem; line-height: 1.25rem; font-weight: 400; }
-.caption-3 { font-size: 0.75rem; line-height: 1rem; font-weight: 600; }
-.caption-4 { font-size: 0.75rem; line-height: 1rem; font-weight: 500; }
-.caption-5 { font-size: 0.75rem; line-height: 1rem; font-weight: 400; }
-
-.text-muted {
-  color: var(--color-text-muted);
+@utility heading-4 {
+  font-size: 1.875rem;
+  line-height: 2.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  @media (width < 40rem) {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+}
+@utility heading-5 {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+@utility heading-6 {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 600;
+}
+@utility title-2 {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+  font-weight: 500;
+}
+@utility title-3 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+@utility title-4 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+@utility body-2 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 500;
+}
+@utility body-3 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 400;
+}
+@utility body-4 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+@utility body-5 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+@utility body-6 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+}
+@utility button-md {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
+@utility button-sm {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+}
+@utility caption-2 {
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 400;
+}
+@utility caption-3 {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 600;
+}
+@utility caption-4 {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 500;
+}
+@utility caption-5 {
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: 400;
 }
 
-@media (max-width: 639px) {
-  .heading-4 { font-size: 1.5rem; line-height: 2rem; }
+/* 반복되는 화면 골격 */
+@utility page {
+  margin-inline: auto;
+  display: grid;
+  width: 100%;
+  max-width: 1120px;
+  gap: --spacing(6);
+  padding: --spacing(8) --spacing(4) --spacing(16);
+  @media (width >= 40rem) {
+    padding-inline: --spacing(6);
+  }
+}
+@utility page-narrow {
+  max-width: 720px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply font-sans;
+    scroll-padding-top: --spacing(24);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply min-h-screen min-w-80 bg-background text-foreground antialiased;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li,
+  dd {
+    text-wrap: pretty;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
+
+  /* 화면 전환 시 프로그램으로 포커스를 받는 제목은 테두리를 그리지 않는다 */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+    }
   }
 }

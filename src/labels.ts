@@ -1,4 +1,4 @@
-import type { ApplicationStatus, ListFilters, RequirementKind, StageResult } from './types'
+import type { ApplicationStatus, ListFilters, RequirementKind, StageResult } from '@/types'
 
 export const STATUS_ORDER: readonly ApplicationStatus[] = ['planned', 'applied', 'closed']
 

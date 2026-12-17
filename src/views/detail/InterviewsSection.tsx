@@ -1,11 +1,13 @@
-import { useRef, useState, type FormEvent } from 'react'
-import { ConfirmDelete } from '../../components/ConfirmDelete'
-import { TextField } from '../../components/Field'
-import { PlusIcon } from '../../components/Icons'
-import { useInlineEdit } from '../../hooks'
-import type { InterviewRound, Posting, UpdatePosting } from '../../types'
-import { createId, formatDate, isValidDateString } from '../../utils'
+import { useRef } from 'react'
+import { ConfirmDelete } from '@/components/confirm-delete'
+import { Button } from '@/components/ui/button'
+import { useInlineEdit } from '@/hooks/use-inline-edit'
+import { cn, SURFACE } from '@/lib/utils'
+import type { InterviewRound, Posting, QuestionNote, UpdatePosting } from '@/types'
+import { createId, formatDate } from '@/utils'
+import { NameDateForm } from './forms'
 import { QuestionList, type QuestionListCopy } from './QuestionList'
+import { SectionHead } from './SectionHead'
 
 const ACTUAL_COPY: QuestionListCopy = {
   noun: '받은 질문',
@@ -17,6 +19,8 @@ const ACTUAL_COPY: QuestionListCopy = {
   emptyText: '이 회차에 기록한 질문이 없습니다.',
 }
 
+const DEFAULT_ROUND_NAMES = ['1차 면접', '2차 면접', '최종 면접', '임원 면접']
+
 interface InterviewsSectionProps {
   posting: Posting
   onUpdate: UpdatePosting
@@ -24,7 +28,9 @@ interface InterviewsSectionProps {
 
 export function InterviewsSection({ posting, onUpdate }: InterviewsSectionProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const interviewStageNames = posting.stages.map((stage) => stage.name).filter((name) => name.includes('면접'))
+  const suggestions = Array.from(
+    new Set([...posting.stages.map((stage) => stage.name).filter((name) => name.includes('면접')), ...DEFAULT_ROUND_NAMES]),
+  )
 
   const updateRound = (roundId: string, updater: (round: InterviewRound) => InterviewRound, message: string) => {
     onUpdate(
@@ -34,22 +40,17 @@ export function InterviewsSection({ posting, onUpdate }: InterviewsSectionProps)
   }
 
   return (
-    <section className="card detail-section" aria-labelledby="section-interviews">
-      <div className="section-head">
-        <h2 id="section-interviews" ref={headingRef} className="heading-6" tabIndex={-1}>
-          실제 면접 질문
-        </h2>
-        <p className="body-6 text-muted">
-          면접을 본 뒤 회차별로 실제로 받은 질문을 남깁니다. 예상 질문과 따로 보관되어 출처가 섞이지 않습니다.
-        </p>
-      </div>
+    <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-interviews">
+      <SectionHead id="section-interviews" headingRef={headingRef} title="실제 면접 질문">
+        면접을 본 뒤 회차별로 실제로 받은 질문을 남깁니다. 예상 질문과 따로 보관되어 출처가 섞이지 않습니다.
+      </SectionHead>
 
       {posting.interviews.length === 0 ? (
-        <p className="empty-inline body-6 text-muted">
+        <p className="body-6 rounded-xl border border-dashed border-input p-4 text-muted-foreground">
           아직 기록한 면접이 없습니다. 면접을 보고 돌아오면 회차를 추가하고 받은 질문을 적어 보세요.
         </p>
       ) : (
-        <div className="round-list">
+        <div className="grid gap-4">
           {posting.interviews.map((round) => (
             <RoundCard
               key={round.id}
@@ -88,10 +89,16 @@ export function InterviewsSection({ posting, onUpdate }: InterviewsSectionProps)
         </div>
       )}
 
-      <AddRoundForm
-        postingId={posting.id}
-        suggestions={interviewStageNames}
-        onAdd={(name, date) =>
+      <NameDateForm
+        idPrefix={`new-round-${posting.id}`}
+        ariaLabel="면접 회차 추가"
+        nameLabel="면접 회차 이름"
+        namePlaceholder="예: 1차 면접"
+        dateLabel="면접일"
+        emptyMessage="면접 회차 이름을 입력해 주세요. 예: 1차 면접"
+        suggestions={suggestions}
+        mode={{ kind: 'add', submitLabel: '회차 추가' }}
+        onSubmit={({ name, date }) =>
           onUpdate(
             (p) => ({ ...p, interviews: [...p.interviews, { id: createId(), name, date, questions: [] }] }),
             `${name} 기록을 추가했습니다. 받은 질문을 이어서 적어 보세요.`,
@@ -108,92 +115,49 @@ interface RoundCardProps {
   onDelete: () => void
   onAddQuestion: (question: string, note: string) => void
   onSaveQuestion: (id: string, question: string, note: string) => void
-  onDeleteQuestion: (item: InterviewRound['questions'][number]) => void
+  onDeleteQuestion: (item: QuestionNote) => void
 }
 
 function RoundCard({ round, onSaveInfo, onDelete, onAddQuestion, onSaveQuestion, onDeleteQuestion }: RoundCardProps) {
-  const edit = useInlineEdit<HTMLInputElement>()
+  const edit = useInlineEdit()
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const [name, setName] = useState(round.name)
-  const [date, setDate] = useState(round.date)
-  const [error, setError] = useState('')
   const headingId = `round-${round.id}-title`
 
-  const startEdit = () => {
-    setName(round.name)
-    setDate(round.date)
-    setError('')
-    edit.open()
-  }
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!name.trim()) {
-      setError('면접 회차 이름을 입력해 주세요.')
-      edit.fieldRef.current?.focus()
-      return
-    }
-    onSaveInfo(name.trim(), isValidDateString(date) ? date : '')
-    edit.close()
-  }
-
   return (
-    <article className="round-card" aria-labelledby={headingId}>
+    <article className="grid gap-4 rounded-xl border border-border bg-surface-hover p-4" aria-labelledby={headingId}>
       {edit.editing ? (
-        <form
-          className="round-edit"
-          noValidate
-          onSubmit={submit}
-          aria-label={`${round.name} 정보 수정`}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') edit.close()
-          }}
-        >
-          <h3 id={headingId} className="visually-hidden">
+        <div>
+          <h3 id={headingId} className="sr-only">
             {round.name}
           </h3>
-          <TextField
-            id={`${round.id}-name`}
-            label="회차 이름"
-            value={name}
-            maxLength={100}
-            inputRef={edit.fieldRef}
-            error={error}
-            onChange={(value) => {
-              setName(value)
-              setError('')
+          <NameDateForm
+            idPrefix={`round-${round.id}`}
+            ariaLabel={`${round.name} 정보 수정`}
+            nameLabel="회차 이름"
+            dateLabel="면접일"
+            emptyMessage="면접 회차 이름을 입력해 주세요."
+            defaultValues={{ name: round.name, date: round.date }}
+            mode={{ kind: 'edit', onCancel: edit.close }}
+            onSubmit={({ name, date }) => {
+              onSaveInfo(name, date)
+              edit.close()
             }}
           />
-          <TextField id={`${round.id}-date`} label="면접일" optionalMark type="date" value={date} onChange={setDate} />
-          <div className="inline-actions">
-            <button type="submit" className="btn btn-primary button-sm">
-              저장
-            </button>
-            <button type="button" className="btn btn-ghost button-sm" onClick={edit.close}>
-              취소
-            </button>
-          </div>
-        </form>
+        </div>
       ) : (
-        <div className="round-head">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div>
             <h3 id={headingId} ref={headingRef} className="title-2" tabIndex={-1}>
               {round.name}
             </h3>
-            <p className="caption-2 text-muted">
+            <p className="caption-2 text-muted-foreground">
               {round.date ? formatDate(round.date) : '면접일 미기록'} · 질문 {round.questions.length}개
             </p>
           </div>
-          <div className="item-actions">
-            <button
-              ref={edit.triggerRef}
-              type="button"
-              className="btn btn-ghost button-sm"
-              aria-label={`${round.name} 정보 수정`}
-              onClick={startEdit}
-            >
+          <div className="flex flex-wrap items-center gap-1">
+            <Button ref={edit.triggerRef} variant="ghost" size="sm" aria-label={`${round.name} 정보 수정`} onClick={edit.open}>
               수정
-            </button>
+            </Button>
             <ConfirmDelete target={`${round.name} 기록 전체`} onConfirm={onDelete} />
           </div>
         </div>
@@ -211,76 +175,5 @@ function RoundCard({ round, onSaveInfo, onDelete, onAddQuestion, onSaveQuestion,
         }}
       />
     </article>
-  )
-}
-
-function AddRoundForm({
-  postingId,
-  suggestions,
-  onAdd,
-}: {
-  postingId: string
-  suggestions: string[]
-  onAdd: (name: string, date: string) => void
-}) {
-  const [name, setName] = useState('')
-  const [date, setDate] = useState('')
-  const [error, setError] = useState('')
-  const nameRef = useRef<HTMLInputElement>(null)
-  const listId = `round-suggestions-${postingId}`
-  const options = Array.from(new Set([...suggestions, '1차 면접', '2차 면접', '최종 면접', '임원 면접']))
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!name.trim()) {
-      setError('면접 회차 이름을 입력해 주세요. 예: 1차 면접')
-      nameRef.current?.focus()
-      return
-    }
-    onAdd(name.trim(), isValidDateString(date) ? date : '')
-    setName('')
-    setDate('')
-    setError('')
-  }
-
-  return (
-    <form className="add-form add-form-row" noValidate onSubmit={submit} aria-label="면접 회차 추가">
-      <div className="field">
-        <label className="field-label title-4" htmlFor={`new-round-${postingId}`}>
-          면접 회차 이름
-        </label>
-        <input
-          ref={nameRef}
-          id={`new-round-${postingId}`}
-          className="input body-3"
-          list={listId}
-          value={name}
-          maxLength={100}
-          autoComplete="off"
-          placeholder="예: 1차 면접"
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `new-round-${postingId}-error` : undefined}
-          onChange={(event) => {
-            setName(event.target.value)
-            setError('')
-          }}
-        />
-        <datalist id={listId}>
-          {options.map((item) => (
-            <option key={item} value={item} />
-          ))}
-        </datalist>
-        {error && (
-          <p className="field-error caption-2" id={`new-round-${postingId}-error`}>
-            {error}
-          </p>
-        )}
-      </div>
-      <TextField id={`new-round-date-${postingId}`} label="면접일" optionalMark type="date" value={date} onChange={setDate} />
-      <button type="submit" className="btn btn-secondary button-md add-form-submit">
-        <PlusIcon width={18} height={18} />
-        회차 추가
-      </button>
-    </form>
   )
 }
