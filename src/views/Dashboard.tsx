@@ -540,7 +540,7 @@ function CardSummary({
             to="/postings/$postingId"
             params={{ postingId: posting.id }}
             draggable={false}
-            className="title-3 text-foreground no-underline underline-offset-3 after:absolute after:inset-0 after:md:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring md:cursor-grab"
+            className="body-1 min-w-0 text-foreground no-underline wrap-break-word underline-offset-3 after:absolute after:inset-0 after:md:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring md:cursor-grab"
           >
             {posting.company}
             <span className="sr-only">
@@ -549,14 +549,15 @@ function CardSummary({
             </span>
           </Link>
         ) : (
-          <span className="title-3">{posting.company}</span>
+          <span className="body-1 min-w-0 text-foreground wrap-break-word">{posting.company}</span>
         )}
         {posting.isSample && <SampleBadge />}
         {justAdded && <span className="caption-3 rounded-full bg-ink px-2 py-0.5 text-surface">방금 등록</span>}
       </div>
-      <p className="body-6 text-muted-foreground">{posting.role}</p>
+      <p className="body-6 text-muted-foreground wrap-break-word">{posting.role}</p>
 
-      <StageProgress posting={posting} className="pt-1" />
+      {/* 읽는 순서: 회사명 → 직무명 → 현재 전형과 결과. 지원 예정의 마감은 그 아래 회색 줄로 둔다. */}
+      <StageProgress posting={posting} variant="card" className="pt-1" />
 
       {showDeadline && (
         <p className="caption-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
