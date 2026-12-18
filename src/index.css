@@ -250,6 +250,11 @@
   line-height: 1.25rem;
   font-weight: 500;
 }
+@utility body-1 {
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+}
 @utility body-2 {
   font-size: 1rem;
   line-height: 1.5rem;

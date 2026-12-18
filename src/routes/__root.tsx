@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { createRootRouteWithContext, Link, Outlet, useRouter } from '@tanstack/react-router'
+import { createRootRouteWithContext, Link, Outlet, useRouter, useRouterState } from '@tanstack/react-router'
 import { useAtom, useAtomValue } from 'jotai'
 import { CircleAlert, X } from 'lucide-react'
 import { useEffect, type MouseEvent } from 'react'
@@ -74,6 +74,10 @@ const NAV_LINK =
   'body-5 inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-muted-foreground no-underline transition-colors duration-300 ease-smooth hover:bg-muted hover:text-foreground aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary'
 
 function AppBar() {
+  // 지원 현황(/)에는 본문 머리에 같은 ‘공고 등록’ 주요 버튼이 있으므로 내비의 링크는 감춘다.
+  // 다른 화면에서는 어디서든 등록으로 갈 수 있도록 그대로 둔다.
+  const onDashboard = useRouterState({ select: (state) => state.location.pathname === '/' })
+
   return (
     <header className="sticky top-3 z-20 mt-3 px-4 sm:px-6">
       <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-4 rounded-2xl border border-border bg-card/82 py-2 pr-2 pl-4 backdrop-blur-md">
@@ -85,9 +89,11 @@ function AppBar() {
           <Link to="/" activeOptions={{ exact: true, includeSearch: false }} className={NAV_LINK}>
             전체 현황
           </Link>
-          <Link to="/postings/new" className={NAV_LINK}>
-            공고 등록
-          </Link>
+          {!onDashboard && (
+            <Link to="/postings/new" className={NAV_LINK}>
+              공고 등록
+            </Link>
+          )}
         </nav>
       </div>
     </header>
