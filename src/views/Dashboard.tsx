@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { Link } from '@tanstack/react-router'
-import { ArrowDown, ArrowRight, ArrowUp, Ellipsis, GripVertical, Plus, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Ellipsis, GripVertical, Plus, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ConfirmDelete } from '@/components/confirm-delete'
 import { SelectInput, type SelectOption } from '@/components/select-field'
@@ -33,6 +33,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { DEFAULT_FILTERS, STATUS_LABEL, STATUS_ORDER } from '@/labels'
 import { cn } from '@/lib/utils'
+import { isClosedColumnCollapsed, type ClosedColumnFold } from '@/store/ui'
 import type { ApplicationStatus, ListFilters, Posting, ResultFilter, SortKey } from '@/types'
 import { formatDate, getDeadlineInfo, matchesListFilters } from '@/utils'
 
@@ -46,6 +47,9 @@ interface DashboardProps {
   /** 방금 등록해 잠깐 강조할 공고 */
   highlightId?: string | null
   onHighlightEnd?: () => void
+  /** 종료 열을 접은 기록. null이면 펼친 상태. 공고 데이터는 바꾸지 않는 화면 상태다. */
+  closedFold: ClosedColumnFold | null
+  onClosedFoldChange: (fold: ClosedColumnFold | null) => void
   onLoadSamples: () => void
   onClearSamples: () => void
 }
@@ -117,6 +121,14 @@ function isStatus(value: UniqueIdentifier | undefined): value is ApplicationStat
   return STATUS_ORDER.includes(value as ApplicationStatus)
 }
 
+/** 종료 열 접기와 비교할 조건. 정렬은 보이는 공고를 바꾸지 않으므로 뺀다. */
+function foldFilterKey(filters: ListFilters): string {
+  return JSON.stringify([filters.query.trim(), filters.status, filters.result])
+}
+
+/** 좁은 화면에서 상태 바로 가기 막대(top-20)와 앱 바에 제목이 가리지 않도록 스크롤 여백을 둔다. */
+const SCROLL_MARGIN = 'scroll-mt-36 md:scroll-mt-24'
+
 export function Dashboard({
   postings,
   filters,
@@ -125,9 +137,12 @@ export function Dashboard({
   onReorder,
   highlightId = null,
   onHighlightEnd,
+  closedFold,
+  onClosedFoldChange,
   onLoadSamples,
   onClearSamples,
 }: DashboardProps) {
+  const isEmpty = postings.length === 0
   const sampleCount = postings.filter((posting) => posting.isSample).length
   const [activeId, setActiveId] = useState<string | null>(null)
   /** 메뉴로 옮긴 뒤 새 열에서 다시 포커스를 줄 카드 */
@@ -156,7 +171,34 @@ export function Dashboard({
 
   const update = (patch: Partial<ListFilters>) => onFiltersChange({ ...filters, ...patch })
   const resetFilters = () => onFiltersChange({ ...DEFAULT_FILTERS, sort: filters.sort })
-  const filtersActive = filters.query.trim() !== '' || filters.status !== 'all' || filters.result !== 'all'
+  // 공고가 하나도 없으면 주소에 남은 조건이 가릴 것이 없으므로 보드는 조건 없이 그린다.
+  // 조건은 주소에 그대로 두어, 공고가 생긴 뒤에는 원래대로 적용된다.
+  const boardFilters = isEmpty ? DEFAULT_FILTERS : filters
+  const queryActive = boardFilters.query.trim() !== '' || boardFilters.result !== 'all'
+  const filtersActive = queryActive || boardFilters.status !== 'all'
+  const hiddenByStatus = (status: ApplicationStatus) => boardFilters.status !== 'all' && boardFilters.status !== status
+  /** 열 제목과 바로 가기에 같이 보여 줄 건수 */
+  const columnCount = (status: ApplicationStatus) => hiddenByStatus(status) ? statusCounts[status] : columns[status].length
+
+  /* 종료 열 접기. 새로 종료된 공고나 다른 조건으로 찾은 결과는 접힌 열에 가리지 않는다(isClosedColumnCollapsed). */
+  const closedIds = useMemo(() => postings.filter(({ status }) => status === 'closed').map(({ id }) => id), [postings])
+  const filterKey = foldFilterKey(boardFilters)
+  const closedCollapsed = isClosedColumnCollapsed(closedFold, {
+    closedIds,
+    filterKey,
+    filtersActive,
+    matchedClosed: columns.closed.length,
+  })
+  const toggleClosed = () => onClosedFoldChange(closedCollapsed ? null : { closedIds, filterKey })
+
+  /** 좁은 화면의 상태 바로 가기. 목록을 거르지 않고 그 열의 제목으로 이동해 포커스를 준다. */
+  const jumpTo = (status: ApplicationStatus) => {
+    const heading = document.getElementById(`column-${status}`)
+    if (!heading) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    heading.closest('section')?.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' })
+    heading.focus({ preventScroll: true })
+  }
 
   /* 메뉴로 옮긴 카드는 다른 열에서 새로 그려지므로, 그려진 뒤 그 카드의 메뉴 버튼으로 포커스를 옮긴다. */
   useEffect(() => {
@@ -235,21 +277,21 @@ export function Dashboard({
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
         <h1 id="page-title" className="heading-4" tabIndex={-1}>지원 현황</h1>
         <div className="flex w-full items-center gap-2 md:w-auto">
-          {postings.length > 0 && (
+          {!isEmpty && (
             <SearchInput value={filters.query} onCommit={(query) => update({ query })} className="min-w-0 flex-1 md:w-72 md:flex-none" />
           )}
-          <Button asChild className={cn(postings.length === 0 && 'ml-auto')}>
+          <Button asChild className={cn(isEmpty && 'ml-auto')}>
             <Link to="/postings/new"><Plus />공고 등록</Link>
           </Button>
         </div>
       </header>
 
-      {postings.length === 0 ? (
-        <EmptyStart onLoadSamples={onLoadSamples} />
-      ) : (
-        <section className="grid gap-4" aria-labelledby="list-title">
-          <h2 id="list-title" className="sr-only">공고 목록</h2>
+      <section className="grid gap-4" aria-labelledby="list-title">
+        <h2 id="list-title" className="sr-only">공고 목록</h2>
 
+        {isEmpty ? (
+          <StartNote onLoadSamples={onLoadSamples} />
+        ) : (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2" role="group" aria-label="보조 조건과 정렬">
             <LightSelect label="전형 결과" value={filters.result} options={RESULT_OPTIONS} onChange={(result) => update({ result })} />
             <LightSelect label="정렬" value={filters.sort} options={SORT_OPTIONS} onChange={(sort) => update({ sort })} />
@@ -276,62 +318,67 @@ export function Dashboard({
               )}
             </div>
           </div>
+        )}
 
-          <p className="sr-only" role="status">
-            {filtersActive ? `조건에 맞는 공고 ${visibleCount}건` : `공고 ${visibleCount}건`}
-          </p>
+        <p className="sr-only" role="status">
+          {filtersActive ? `조건에 맞는 공고 ${visibleCount}건` : `공고 ${visibleCount}건`}
+        </p>
 
-          {filtersActive && visibleCount === 0 ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-border py-8">
-              <p className="body-6 text-muted-foreground">조건에 맞는 공고가 없습니다.</p>
-              <Button variant="secondary" size="sm" onClick={resetFilters}>조건 초기화</Button>
-            </div>
-          ) : (
-            <DndContext
-              sensors={sensors}
-              collisionDetection={boardCollision}
-              onDragStart={handleDragStart}
-              onDragEnd={handleDragEnd}
-              onDragCancel={() => setActiveId(null)}
-              accessibility={{
-                announcements,
-                screenReaderInstructions: {
-                  draggable: '키보드에서는 카드 메뉴로 같은 열에서 순서를 바꾸거나 다른 열로 옮길 수 있습니다.',
-                },
-              }}
-            >
-              <div className="grid gap-6 md:grid-cols-3 md:gap-4">
-                {STATUS_ORDER.map((status) => (
-                  <StatusColumn
-                    key={status}
-                    status={status}
-                    postings={columns[status]}
-                    total={statusCounts[status]}
-                    filtered={filters.query.trim() !== '' || filters.result !== 'all'}
-                    hiddenByStatus={filters.status !== 'all' && filters.status !== status}
-                    dragSource={activePosting?.status ?? null}
-                    activeId={activeId}
-                    highlightId={highlightId}
-                    onMove={moveFromMenu}
-                    onReorder={(posting, index) => {
-                      pendingFocus.current = posting.id
-                      reorderWithinColumn(posting, index)
-                    }}
-                  />
-                ))}
+        {/* 조건에 맞는 공고가 없어도 세 열은 그대로 두고, 위에서 바로 조건을 풀 수 있게 한다. */}
+        {filtersActive && visibleCount === 0 && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
+            <p className="body-6 min-w-0 flex-1 text-muted-foreground">조건에 맞는 공고가 없습니다.</p>
+            <Button variant="secondary" size="sm" onClick={resetFilters}>조건 초기화</Button>
+          </div>
+        )}
+
+        <ColumnJump count={columnCount} onJump={jumpTo} />
+
+        <DndContext
+          sensors={sensors}
+          collisionDetection={boardCollision}
+          onDragStart={handleDragStart}
+          onDragEnd={handleDragEnd}
+          onDragCancel={() => setActiveId(null)}
+          accessibility={{
+            announcements,
+            screenReaderInstructions: {
+              draggable: '키보드에서는 카드 메뉴로 같은 열에서 순서를 바꾸거나 다른 열로 옮길 수 있습니다.',
+            },
+          }}
+        >
+          <div className="grid gap-6 md:grid-cols-3 md:gap-4">
+            {STATUS_ORDER.map((status) => (
+              <StatusColumn
+                key={status}
+                status={status}
+                postings={columns[status]}
+                count={columnCount(status)}
+                total={statusCounts[status]}
+                filtered={queryActive}
+                hiddenByStatus={hiddenByStatus(status)}
+                fold={status === 'closed' && statusCounts.closed > 0 ? { collapsed: closedCollapsed, onToggle: toggleClosed } : undefined}
+                dragSource={activePosting?.status ?? null}
+                activeId={activeId}
+                highlightId={highlightId}
+                onMove={moveFromMenu}
+                onReorder={(posting, index) => {
+                  pendingFocus.current = posting.id
+                  reorderWithinColumn(posting, index)
+                }}
+              />
+            ))}
+          </div>
+          {/* 열을 옮기면 카드가 새로 그려지므로 놓는 순간 미리보기를 내린다. */}
+          <DragOverlay dropAnimation={null}>
+            {activePosting ? (
+              <div className="cursor-grabbing rounded-xl border border-ink bg-card p-3 shadow-lg">
+                <CardSummary posting={activePosting} />
               </div>
-              {/* 열을 옮기면 카드가 새로 그려지므로 놓는 순간 미리보기를 내린다. */}
-              <DragOverlay dropAnimation={null}>
-                {activePosting ? (
-                  <div className="cursor-grabbing rounded-xl border border-ink bg-card p-3 shadow-lg">
-                    <CardSummary posting={activePosting} />
-                  </div>
-                ) : null}
-              </DragOverlay>
-            </DndContext>
-          )}
-        </section>
-      )}
+            ) : null}
+          </DragOverlay>
+        </DndContext>
+      </section>
     </div>
   )
 }
@@ -365,9 +412,11 @@ function LightSelect<T extends string>({
 function StatusColumn({
   status,
   postings,
+  count,
   total,
   filtered,
   hiddenByStatus,
+  fold,
   dragSource,
   activeId,
   highlightId,
@@ -376,9 +425,13 @@ function StatusColumn({
 }: {
   status: ApplicationStatus
   postings: Posting[]
+  /** 제목에 보여 줄 건수 */
+  count: number
   total: number
   filtered: boolean
   hiddenByStatus: boolean
+  /** 접고 펼칠 수 있는 열(종료)일 때만 준다 */
+  fold?: { collapsed: boolean; onToggle: () => void }
   dragSource: ApplicationStatus | null
   activeId: string | null
   highlightId: string | null
@@ -387,10 +440,18 @@ function StatusColumn({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: status })
   const headingId = `column-${status}`
+  const listId = `column-list-${status}`
   const isTarget = dragSource !== null && dragSource !== status
   const isActiveTarget = isTarget && isOver
+  const canFold = fold !== undefined && !hiddenByStatus
+  // 접어도 열 자체는 놓을 수 있는 영역으로 남는다. 카드 목록만 그리지 않는다.
+  const collapsed = canFold && fold.collapsed
   const shown = hiddenByStatus ? [] : postings
   const sourceIndex = shown.findIndex(({ id }) => id === activeId)
+  const placeholder = cn(
+    'caption-2 rounded-xl border border-dashed border-input px-3 py-4 text-muted-foreground md:bg-card/60',
+    isActiveTarget && 'md:border-ink md:text-foreground',
+  )
 
   return (
     <section
@@ -398,59 +459,85 @@ function StatusColumn({
       aria-labelledby={headingId}
       className={cn(
         'grid content-start gap-2 transition-colors duration-300 ease-smooth md:min-h-72 md:rounded-2xl md:border md:border-border md:bg-muted md:p-3',
+        SCROLL_MARGIN,
         isTarget && 'md:border-dashed md:border-input',
         isActiveTarget && 'md:border-solid md:border-ink md:bg-brand-soft',
       )}
     >
-      <div className="flex min-h-8 items-center justify-between gap-2 md:px-1">
-        <h2 id={headingId} className="title-3 inline-flex items-center gap-2">
+      <div className="flex min-h-8 items-center justify-between gap-2 md:pl-1">
+        {/* 바로 가기로 이동하면 이 제목에 포커스를 준다. */}
+        <h2 id={headingId} tabIndex={-1} className="title-3 inline-flex items-center gap-2">
           {STATUS_LABEL[status]}
           <span className="caption-3 rounded-full border border-border bg-card px-2 tabular-nums">
-            {hiddenByStatus ? total : postings.length}
+            {count}
             <span className="sr-only">건</span>
           </span>
           {filtered && !hiddenByStatus && postings.length !== total && (
             <span className="caption-5 text-muted-foreground">전체 {total}건</span>
           )}
         </h2>
-        {isActiveTarget && (
-          <span className="caption-3 hidden items-center gap-1 text-foreground md:inline-flex" aria-hidden="true">
-            <ArrowRight className="size-3.5" />
-            여기에 놓기
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          {isActiveTarget && (
+            <span className="caption-3 hidden items-center gap-1 text-foreground md:inline-flex" aria-hidden="true">
+              <ArrowRight className="size-3.5" />
+              여기에 놓기
+            </span>
+          )}
+          {canFold && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-my-1 min-h-9 px-2 md:min-h-8"
+              aria-expanded={!collapsed}
+              aria-controls={listId}
+              onClick={fold.onToggle}
+            >
+              {collapsed ? <ChevronDown /> : <ChevronUp />}
+              <span className="sr-only">{STATUS_LABEL[status]} 공고 </span>
+              {collapsed ? '펼치기' : '접기'}
+            </Button>
+          )}
+        </div>
       </div>
 
-      {shown.length === 0 ? (
-        <p
-          className={cn(
-            'caption-2 rounded-xl border border-dashed border-input px-3 py-4 text-muted-foreground md:bg-card/60',
-            isActiveTarget && 'md:border-ink md:text-foreground',
-          )}
-        >
-          {hiddenByStatus
-            ? '지원 상태 조건으로 숨겼습니다.'
-            : isTarget
-              ? `여기에 놓으면 ${STATUS_LABEL[status]} 상태가 됩니다.`
-              : filtered
-                ? '조건에 맞는 공고가 없습니다.'
-                : COLUMN_EMPTY[status]}
+      {collapsed && (
+        <p className={placeholder}>
+          {isTarget
+            ? `여기에 놓으면 ${STATUS_LABEL[status]} 상태가 되고 목록을 펼칩니다.`
+            : filtered && count === 0
+              ? '조건에 맞는 공고가 없습니다.'
+              : `공고 ${count}건을 접어 두었습니다.`}
         </p>
-      ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card md:grid md:gap-2 md:divide-y-0 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent">
-          {shown.map((posting, index) => (
-            <PostingCard
-              key={posting.id}
-              posting={posting}
-              highlighted={posting.id === highlightId}
-              onMove={onMove}
-              moveUp={index > 0 ? () => onReorder(posting, index - 1) : undefined}
-              moveDown={index < shown.length - 1 ? () => onReorder(posting, index + 1) : undefined}
-              insertAt={sourceIndex >= 0 && sourceIndex !== index ? (sourceIndex < index ? 'after' : 'before') : undefined}
-            />
-          ))}
-        </ul>
       )}
+
+      {/* 접은 동안에도 aria-controls가 가리킬 수 있도록 목록 자리는 남겨 둔다. */}
+      <div id={listId} hidden={collapsed}>
+        {collapsed ? null : shown.length === 0 ? (
+          <p className={placeholder}>
+            {hiddenByStatus
+              ? '지원 상태 조건으로 숨겼습니다.'
+              : isTarget
+                ? `여기에 놓으면 ${STATUS_LABEL[status]} 상태가 됩니다.`
+                : filtered
+                  ? '조건에 맞는 공고가 없습니다.'
+                  : COLUMN_EMPTY[status]}
+          </p>
+        ) : (
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card md:grid md:gap-2 md:divide-y-0 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent">
+            {shown.map((posting, index) => (
+              <PostingCard
+                key={posting.id}
+                posting={posting}
+                highlighted={posting.id === highlightId}
+                onMove={onMove}
+                moveUp={index > 0 ? () => onReorder(posting, index - 1) : undefined}
+                moveDown={index < shown.length - 1 ? () => onReorder(posting, index + 1) : undefined}
+                insertAt={sourceIndex >= 0 && sourceIndex !== index ? (sourceIndex < index ? 'after' : 'before') : undefined}
+              />
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   )
 }
@@ -492,6 +579,7 @@ function PostingCard({
         listeners?.onPointerDown?.(event)
       }}
       className={cn(
+        SCROLL_MARGIN,
         'relative flex items-start gap-2 bg-card px-3 py-3 transition-[color,background-color,border-color,box-shadow] duration-500 ease-smooth hover:bg-surface-hover md:cursor-grab md:rounded-xl md:border md:border-border md:hover:border-input md:hover:bg-card',
         isDragging && 'opacity-40',
         // 방금 등록한 공고: 잉크 계열의 안쪽 테두리로 잠깐 강조한다. 좁은 화면 목록에서도 잘리지 않게 안쪽에 그린다.
@@ -658,12 +746,47 @@ function SearchInput({ value, onCommit, className }: { value: string; onCommit: 
   )
 }
 
-function EmptyStart({ onLoadSamples }: { onLoadSamples: () => void }) {
+/**
+ * 공고가 하나도 없을 때 보드 바로 위에 두는 짧은 안내.
+ * 등록 주요 버튼은 머리말의 하나만 두고, 여기에는 예시 보기 동작만 둔다. 예시는 누를 때만 추가한다.
+ */
+function StartNote({ onLoadSamples }: { onLoadSamples: () => void }) {
   return (
-    <section className="grid justify-items-start gap-2 border-t border-border py-8" aria-labelledby="empty-title">
-      <h2 id="empty-title" className="heading-6">아직 등록한 공고가 없습니다</h2>
-      <p className="body-6 text-muted-foreground">회사명과 직무만 입력해도 공고를 등록할 수 있어요.</p>
-      <Button variant="outline" size="sm" className="mt-2" onClick={onLoadSamples}>예시 공고 보기</Button>
-    </section>
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
+      <div className="grid min-w-0 flex-1 basis-64 gap-0.5">
+        <p className="title-4">아직 등록한 공고가 없습니다</p>
+        <p className="caption-2 text-muted-foreground">
+          회사명과 직무만 입력해도 등록할 수 있어요. 예시 공고에는 ‘예시’ 표시가 붙고 한 번에 지울 수 있습니다.
+        </p>
+      </div>
+      <Button variant="outline" size="sm" onClick={onLoadSamples}>예시 공고 보기</Button>
+    </div>
+  )
+}
+
+/**
+ * 좁은 화면에서 세로로 쌓인 세 열로 바로 가는 막대. 목록을 거르지 않고 위치만 옮긴다.
+ * 앱 바 바로 아래에 붙어 있어 스크롤하는 동안 계속 쓸 수 있다. 넓은 화면에서는 세 열이 한눈에 보이므로 숨긴다.
+ */
+function ColumnJump({ count, onJump }: { count: (status: ApplicationStatus) => number; onJump: (status: ApplicationStatus) => void }) {
+  return (
+    <nav
+      aria-label="지원 상태별 바로 가기"
+      className="sticky top-20 z-20 rounded-xl border border-border bg-card/82 p-1 backdrop-blur-md md:hidden"
+    >
+      <ul className="grid grid-cols-3 gap-1">
+        {STATUS_ORDER.map((status) => (
+          <li key={status}>
+            <Button variant="ghost" size="sm" className="w-full gap-2 px-2 text-foreground" onClick={() => onJump(status)}>
+              {STATUS_LABEL[status]}
+              <span className="caption-3 rounded-full border border-border bg-card px-2 tabular-nums">
+                {count(status)}
+                <span className="sr-only">건</span>
+              </span>
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </nav>
   )
 }

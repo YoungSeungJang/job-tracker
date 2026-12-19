@@ -5,7 +5,7 @@ import { dashboardSearchSchema } from '@/data/schemas'
 import { usePostingActions, usePostings } from '@/data/postings'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { DEFAULT_FILTERS } from '@/labels'
-import { lastDashboardSearchAtom, recentlyAddedPostingAtom } from '@/store/ui'
+import { closedColumnFoldAtom, lastDashboardSearchAtom, recentlyAddedPostingAtom } from '@/store/ui'
 import { Dashboard } from '@/views/Dashboard'
 
 export const Route = createFileRoute('/')({
@@ -24,6 +24,7 @@ function DashboardPage() {
   const setLastSearch = useSetAtom(lastDashboardSearchAtom)
   const [recentlyAdded, setRecentlyAdded] = useAtom(recentlyAddedPostingAtom)
   const endHighlight = useCallback(() => setRecentlyAdded(null), [setRecentlyAdded])
+  const [closedFold, setClosedFold] = useAtom(closedColumnFoldAtom)
 
   // 공고를 등록하고 돌아올 때 이어 쓸 수 있도록 마지막 조건을 기억한다.
   useEffect(() => {
@@ -39,6 +40,8 @@ function DashboardPage() {
       onReorder={reorder}
       highlightId={recentlyAdded}
       onHighlightEnd={endHighlight}
+      closedFold={closedFold}
+      onClosedFoldChange={setClosedFold}
       onLoadSamples={loadSamples}
       onClearSamples={clearSamples}
     />
