@@ -458,7 +458,7 @@ function StatusColumn({
       ref={setNodeRef}
       aria-labelledby={headingId}
       className={cn(
-        'grid content-start gap-2 transition-colors duration-300 ease-smooth md:min-h-72 md:rounded-2xl md:border md:border-border md:bg-muted md:p-3',
+        'grid content-start gap-2 transition-colors duration-300 ease-smooth md:min-h-72 md:rounded-3xl md:border md:border-border md:bg-muted md:p-3',
         SCROLL_MARGIN,
         isTarget && 'md:border-dashed md:border-input',
         isActiveTarget && 'md:border-solid md:border-ink md:bg-brand-soft',
@@ -468,7 +468,7 @@ function StatusColumn({
         {/* 바로 가기로 이동하면 이 제목에 포커스를 준다. */}
         <h2 id={headingId} tabIndex={-1} className="title-3 inline-flex items-center gap-2">
           {STATUS_LABEL[status]}
-          <span className="caption-3 rounded-full border border-border bg-card px-2 tabular-nums">
+          <span className="caption-3 text-muted-foreground tabular-nums">
             {count}
             <span className="sr-only">건</span>
           </span>
@@ -487,7 +487,7 @@ function StatusColumn({
             <Button
               variant="ghost"
               size="sm"
-              className="-my-1 min-h-9 px-2 md:min-h-8"
+              className="-my-1 px-2"
               aria-expanded={!collapsed}
               aria-controls={listId}
               onClick={fold.onToggle}
@@ -580,7 +580,8 @@ function PostingCard({
       }}
       className={cn(
         SCROLL_MARGIN,
-        'relative flex items-start gap-2 bg-card px-3 py-3 transition-[color,background-color,border-color,box-shadow] duration-500 ease-smooth hover:bg-surface-hover md:cursor-grab md:rounded-xl md:border md:border-border md:hover:border-input md:hover:bg-card',
+        // 넓은 화면의 카드는 회색 열 위의 흰 면만으로 구분하고, 테두리는 hover·강조·포커스 때만 그린다.
+        'group/card relative flex items-start gap-2 bg-card px-3 py-3 transition-[color,background-color,border-color,box-shadow] duration-500 ease-smooth hover:bg-surface-hover md:cursor-grab md:rounded-xl md:border md:border-transparent md:hover:border-input md:hover:bg-card',
         isDragging && 'opacity-40',
         // 방금 등록한 공고: 잉크 계열의 안쪽 테두리로 잠깐 강조한다. 좁은 화면 목록에서도 잘리지 않게 안쪽에 그린다.
         highlighted && 'ring-2 ring-ink ring-inset md:border-ink',
@@ -588,13 +589,17 @@ function PostingCard({
         isOver && insertAt === 'after' && 'md:before:absolute md:before:inset-x-0 md:before:-bottom-1 md:before:h-0.5 md:before:bg-ink',
       )}
     >
-      {/* 넓은 화면의 포인터 드래그 손잡이. 키보드와 좁은 화면은 오른쪽 메뉴로 같은 이동을 한다. */}
+      {/*
+        넓은 화면의 포인터 드래그 손잡이. 키보드와 좁은 화면은 오른쪽 메뉴로 같은 이동을 한다.
+        마우스처럼 정밀한 포인터에서는 24px로 줄이고 옅은 회색으로 늘 보이다가, 카드에 올리거나 포커스가 있으면 진해진다.
+        터치 위주의 넓은 화면(태블릿)은 손잡이로만 끌 수 있으므로 32px과 기본 대비를 유지한다.
+      */}
       <span
         ref={setActivatorNodeRef}
         data-drag-handle=""
         aria-hidden="true"
         title="끌어서 다른 지원 상태로 옮기기"
-        className="relative z-10 -ml-1 hidden size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground transition-colors duration-300 ease-smooth hover:bg-muted hover:text-foreground active:cursor-grabbing md:inline-flex"
+        className="relative z-10 -ml-1 hidden size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color] duration-300 ease-smooth hover:bg-muted hover:text-foreground active:cursor-grabbing md:inline-flex md:pointer-fine:size-6 md:pointer-fine:text-line-strong md:group-hover/card:text-muted-foreground md:group-focus-within/card:text-muted-foreground"
       >
         <GripVertical className="size-4" />
       </span>
@@ -624,11 +629,16 @@ function CardSummary({
     <div className="grid min-w-0 flex-1 gap-1">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {linked ? (
+          /*
+           * 카드 전체가 링크 영역(after:inset-0)이다. 포커스 테두리는 잉크 2px.
+           * 좁은 화면 목록은 바깥 ul이 모서리를 잘라내므로(overflow-hidden) 카드 안쪽에 그린다:
+           * 가장자리에서 2px 띄우고 2px 두께(-outline-offset-4). 넓은 화면 카드는 바깥으로 2px 띄운다.
+           */
           <Link
             to="/postings/$postingId"
             params={{ postingId: posting.id }}
             draggable={false}
-            className="body-1 min-w-0 text-foreground no-underline wrap-break-word underline-offset-3 after:absolute after:inset-0 after:md:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring md:cursor-grab"
+            className="body-1 min-w-0 text-foreground no-underline wrap-break-word underline-offset-3 after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-ring md:focus-visible:after:outline-offset-2 md:cursor-grab"
           >
             {posting.company}
             <span className="sr-only">
@@ -650,7 +660,7 @@ function CardSummary({
       {showDeadline && (
         <p className="caption-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
           <span>마감 {formatDate(posting.deadline)}</span>
-          {urgent && <DeadlineTag info={deadline} />}
+          {urgent && <DeadlineTag info={deadline} compact />}
         </p>
       )}
     </div>
@@ -672,7 +682,7 @@ function CardMenu({ posting, onMove, moveUp, moveDown }: {
           id={`card-menu-${posting.id}`}
           variant="ghost"
           size="icon"
-          className="relative z-10 -my-1 -mr-1 size-9"
+          className="relative z-10 -my-1 -mr-1"
           aria-label={`${posting.company} 공고 메뉴`}
         >
           <Ellipsis />
@@ -759,7 +769,7 @@ function StartNote({ onLoadSamples }: { onLoadSamples: () => void }) {
           회사명과 직무만 입력해도 등록할 수 있어요. 예시 공고에는 ‘예시’ 표시가 붙고 한 번에 지울 수 있습니다.
         </p>
       </div>
-      <Button variant="outline" size="sm" onClick={onLoadSamples}>예시 공고 보기</Button>
+      <Button variant="secondary" size="sm" onClick={onLoadSamples}>예시 공고 보기</Button>
     </div>
   )
 }
@@ -779,7 +789,7 @@ function ColumnJump({ count, onJump }: { count: (status: ApplicationStatus) => n
           <li key={status}>
             <Button variant="ghost" size="sm" className="w-full gap-2 px-2 text-foreground" onClick={() => onJump(status)}>
               {STATUS_LABEL[status]}
-              <span className="caption-3 rounded-full border border-border bg-card px-2 tabular-nums">
+              <span className="caption-3 text-muted-foreground tabular-nums">
                 {count(status)}
                 <span className="sr-only">건</span>
               </span>

@@ -73,7 +73,7 @@ function QuestionItem({
 
   if (edit.editing) {
     return (
-      <li className="rounded-lg border border-primary bg-card px-4 py-3">
+      <li className="rounded-lg border border-ink bg-card px-4 py-3">
         <QuestionForm
           idPrefix={item.id}
           ariaLabel={`${name} 수정`}

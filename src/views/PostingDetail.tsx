@@ -99,7 +99,7 @@ export function PostingDetail({ posting, onUpdate, onRecordResult, onDelete }: P
             <dd className="body-5">
               {safeUrl ? (
                 <a
-                  className="inline-flex items-center gap-1 rounded-sm text-primary underline underline-offset-3 hover:text-brand-hover"
+                  className="inline-flex items-center gap-1 rounded-sm text-foreground underline underline-offset-3 hover:text-ink-hover"
                   href={safeUrl}
                   target="_blank"
                   rel="noopener noreferrer"

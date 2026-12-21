@@ -232,7 +232,7 @@ function StageItem({ stage, index, total, passedKind, onResult, onSave, onMove, 
       style={{ transform: CSS.Translate.toString(transform), transition }}
       className={cn(
         'grid grid-cols-[24px_minmax(0,1fr)] items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 min-[760px]:grid-cols-[24px_minmax(0,1fr)_auto_auto]',
-        isDragging && 'relative z-10 border-primary shadow-lg',
+        isDragging && 'relative z-10 border-ink shadow-lg',
       )}
     >
       <span

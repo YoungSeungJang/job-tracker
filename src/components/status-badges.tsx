@@ -6,16 +6,8 @@ import type { ApplicationStatus, Posting, StageResult } from '@/types'
 import { describeProgress, formatDate, shortStageName, type DeadlineInfo } from '@/utils'
 import { INTERVIEW_UPCOMING_TONE, passedKind as getPassedKind, resultTone, type PassedKind } from './status-tones'
 
-const BADGE_BASE = 'caption-3 h-auto gap-1 rounded-full px-2 py-0.5'
-/**
- * 지원 현황 카드에서 현재 전형 결과를 한 단계 크게(Title 4, 14/20 Medium) 보여 줄 때.
- * 배지 기본 클래스의 text-xs가 이름 붙은 글자 스타일보다 뒤에 생성되므로 text-sm으로 직접 덮는다.
- */
-const BADGE_LARGE = 'h-auto gap-1 rounded-full px-2 py-0.5 text-sm font-medium'
-
-type BadgeSize = 'default' | 'large'
-
-const BADGE_SIZE: Record<BadgeSize, string> = { default: BADGE_BASE, large: BADGE_LARGE }
+/** 배지 글자 크기. default는 Caption 3, lg는 지원 현황 카드의 Title 4 (ui/badge의 size 변형) */
+type BadgeSize = 'default' | 'lg'
 
 const STATUS_TONE: Record<ApplicationStatus, string> = {
   planned: 'bg-planned-soft text-planned-fg',
@@ -29,7 +21,7 @@ function Dot() {
 
 export function StatusBadge({ status }: { status: ApplicationStatus }) {
   return (
-    <Badge className={cn(BADGE_BASE, STATUS_TONE[status])}>
+    <Badge className={STATUS_TONE[status]}>
       <Dot />
       {STATUS_LABEL[status]}
     </Badge>
@@ -44,17 +36,20 @@ export function ResultBadge({
   result,
   passedKind,
   size = 'default',
+  dot = true,
 }: {
   result: StageResult | 'none'
   passedKind?: PassedKind
   size?: BadgeSize
+  /** 글자 앞의 작은 점. 결과 글자는 항상 보이므로 카드처럼 배지가 많은 곳에서는 뺄 수 있다. */
+  dot?: boolean
 }) {
   if (result === 'none') {
-    return <Badge className={cn(BADGE_SIZE[size], resultTone('none'))}>전형 없음</Badge>
+    return <Badge size={size} className={resultTone('none')}>전형 없음</Badge>
   }
   return (
-    <Badge className={cn(BADGE_SIZE[size], resultTone(result, passedKind))}>
-      <Dot />
+    <Badge size={size} className={resultTone(result, passedKind)}>
+      {dot && <Dot />}
       {RESULT_LABEL[result]}
     </Badge>
   )
@@ -63,7 +58,7 @@ export function ResultBadge({
 export function SampleBadge() {
   return (
     <Badge
-      className={cn(BADGE_BASE, 'border border-dashed border-sample-border bg-sample-soft text-sample-fg')}
+      className="border-dashed border-sample-border bg-sample-soft text-sample-fg"
       title="시연용 예시 데이터입니다. 실제 기록이 아닙니다."
     >
       예시
@@ -80,10 +75,18 @@ const DEADLINE_TONE: Record<DeadlineInfo['tone'], string> = {
   later: 'bg-muted text-muted-foreground',
 }
 
-export function DeadlineTag({ info }: { info: DeadlineInfo }) {
+/** ‘마감 12월 20일’ 바로 뒤에 붙일 때 ‘마감’을 반복하지 않는 짧은 문구 */
+function compactDeadlineLabel(info: DeadlineInfo): string {
+  if (info.tone === 'past') return '지남'
+  if (info.tone === 'today') return '오늘'
+  if (info.days !== null) return `${info.days}일 전`
+  return info.label
+}
+
+export function DeadlineTag({ info, compact = false }: { info: DeadlineInfo; compact?: boolean }) {
   return (
     <span className={cn('caption-4 inline-flex rounded-full px-2 whitespace-nowrap', DEADLINE_TONE[info.tone])}>
-      {info.label}
+      {compact ? compactDeadlineLabel(info) : info.label}
     </span>
   )
 }
@@ -102,15 +105,18 @@ const PROGRESS_STYLE = {
     meta: 'caption-2 text-muted-foreground',
     date: 'caption-2 text-muted-foreground',
     dateIcon: false,
+    dot: true,
   },
   card: {
-    badge: 'large',
+    badge: 'lg',
     stage: 'body-5 text-foreground',
     meta: 'body-5 text-ink-secondary',
     date: 'body-4 inline-flex items-center gap-1 whitespace-nowrap text-foreground tabular-nums',
     dateIcon: true,
+    // 카드마다 반복되는 장식을 줄인다. 결과는 배지 글자와 톤으로 그대로 읽힌다.
+    dot: false,
   },
-} as const satisfies Record<string, { badge: BadgeSize; stage: string; meta: string; date: string; dateIcon: boolean }>
+} as const satisfies Record<string, { badge: BadgeSize; stage: string; meta: string; date: string; dateIcon: boolean; dot: boolean }>
 
 /**
  * 현재 전형 진행 요약. 지원 현황 카드와 공고 상세 머리말이 같은 규칙(describeProgress)을 쓴다.
@@ -128,7 +134,7 @@ export function StageProgress({
 }) {
   const view = describeProgress(posting)
   const style = PROGRESS_STYLE[variant]
-  const badge = BADGE_SIZE[style.badge]
+  const badge = style.badge
   const wrap = cn('flex flex-wrap items-center gap-x-2 gap-y-1', className)
   const separator = <span className="caption-2 text-muted-foreground" aria-hidden="true">·</span>
 
@@ -136,14 +142,14 @@ export function StageProgress({
     case 'none':
       return (
         <div className={wrap}>
-          <ResultBadge result="none" size={style.badge} />
+          <ResultBadge result="none" size={style.badge} dot={style.dot} />
         </div>
       )
     case 'failed':
       return (
         <div className={wrap}>
-          <Badge className={cn(badge, resultTone('failed'))}>
-            <Dot />
+          <Badge size={badge} className={resultTone('failed')}>
+            {style.dot && <Dot />}
             {shortStageName(view.stage)} 탈락
           </Badge>
         </div>
@@ -151,8 +157,8 @@ export function StageProgress({
     case 'interview-upcoming':
       return (
         <div className={wrap}>
-          <Badge className={cn(badge, INTERVIEW_UPCOMING_TONE)}>
-            <Dot />
+          <Badge size={badge} className={INTERVIEW_UPCOMING_TONE}>
+            {style.dot && <Dot />}
             {view.date ? `${view.stage.name} 예정` : view.stage.name}
           </Badge>
           {view.date ? (
@@ -172,14 +178,14 @@ export function StageProgress({
       return (
         <div className={wrap}>
           <span className={style.stage}>{view.stage.name}</span>
-          <ResultBadge result="pending" size={style.badge} />
+          <ResultBadge result="pending" size={style.badge} dot={style.dot} />
         </div>
       )
     case 'awaiting-next':
       return (
         <div className={wrap}>
-          <Badge className={cn(badge, resultTone('passed', getPassedKind(view.stage, posting.stages)))}>
-            <Dot />
+          <Badge size={badge} className={resultTone('passed', getPassedKind(view.stage, posting.stages))}>
+            {style.dot && <Dot />}
             {shortStageName(view.stage)} 합격
           </Badge>
           {separator}
@@ -190,7 +196,7 @@ export function StageProgress({
       return (
         <div className={wrap}>
           <span className={style.stage}>{view.stage.name}</span>
-          <ResultBadge result="passed" passedKind={getPassedKind(view.stage, posting.stages)} size={style.badge} />
+          <ResultBadge result="passed" passedKind={getPassedKind(view.stage, posting.stages)} size={style.badge} dot={style.dot} />
         </div>
       )
   }

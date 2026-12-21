@@ -40,7 +40,7 @@ export function RequirementsSection({ posting, onUpdate }: RequirementsSectionPr
         title="공고 요건과 내 경험"
         aside={
           posting.requirements.length > 0 && (
-            <span className="caption-3 rounded-full bg-brand-soft px-2 py-0.5 text-primary">
+            <span className="caption-3 rounded-full bg-brand-soft px-2 py-0.5 text-foreground">
               경험 연결 {linked}/{posting.requirements.length}
             </span>
           )
@@ -105,7 +105,7 @@ function RequirementItem({
 
   if (edit.editing) {
     return (
-      <li className="rounded-xl border border-primary p-4">
+      <li className="rounded-xl border border-ink p-4">
         <RequirementForm
           idPrefix={item.id}
           ariaLabel={`${name} 수정`}
@@ -142,7 +142,7 @@ function RequirementItem({
           item.experience ? 'border-transparent bg-muted' : 'border-dashed border-input',
         )}
       >
-        <p className="caption-3 text-primary">이력서에 연결할 내 경험</p>
+        <p className="caption-3 text-foreground">이력서에 연결할 내 경험</p>
         {item.experience ? (
           <p className="body-6 whitespace-pre-wrap">{item.experience}</p>
         ) : (

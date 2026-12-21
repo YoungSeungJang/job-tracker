@@ -35,9 +35,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
       toastOptions={{
         classNames: {
           toast: "cn-toast body-5",
-          // 실행 취소 같은 동작 버튼은 주요 버튼과 같은 잉크 면 + 라임 글자
+          // 실행 취소 같은 동작 버튼은 옅은 라임 안내 위에서 구분되도록 브랜드 Secondary(잉크 면 + 라임 글자)로 둔다.
           actionButton:
-            "button-sm min-h-8! rounded-md! bg-primary! px-3! text-primary-foreground! transition-colors duration-300 ease-smooth hover:bg-ink-hover!",
+            "button-sm min-h-8! rounded-lg! bg-brand-secondary! px-3! text-lime! transition-colors duration-300 ease-smooth hover:bg-brand-secondary-hover!",
         },
       }}
       {...props}
