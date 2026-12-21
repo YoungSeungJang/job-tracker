@@ -36,6 +36,7 @@ import { cn } from '@/lib/utils'
 import { isClosedColumnCollapsed, type ClosedColumnFold } from '@/store/ui'
 import type { ApplicationStatus, ListFilters, Posting, ResultFilter, SortKey } from '@/types'
 import { formatDate, getDeadlineInfo, matchesListFilters } from '@/utils'
+import { UpcomingSummary } from './dashboard/UpcomingSummary'
 
 interface DashboardProps {
   postings: Posting[]
@@ -319,6 +320,9 @@ export function Dashboard({
             </div>
           </div>
         )}
+
+        {/* 임박 일정은 검색·결과 조건과 상관없이 전체 공고 기준이다. 일정이 없으면 그리지 않는다. */}
+        <UpcomingSummary postings={postings} />
 
         <p className="sr-only" role="status">
           {filtersActive ? `조건에 맞는 공고 ${visibleCount}건` : `공고 ${visibleCount}건`}
