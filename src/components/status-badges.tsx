@@ -36,17 +36,20 @@ export function ResultBadge({
   result,
   passedKind,
   size = 'default',
+  dot = true,
 }: {
   result: StageResult | 'none'
   passedKind?: PassedKind
   size?: BadgeSize
+  /** 글자 앞의 작은 점. 결과 글자는 항상 보이므로 카드처럼 배지가 많은 곳에서는 뺄 수 있다. */
+  dot?: boolean
 }) {
   if (result === 'none') {
     return <Badge size={size} className={resultTone('none')}>전형 없음</Badge>
   }
   return (
     <Badge size={size} className={resultTone(result, passedKind)}>
-      <Dot />
+      {dot && <Dot />}
       {RESULT_LABEL[result]}
     </Badge>
   )
@@ -72,10 +75,18 @@ const DEADLINE_TONE: Record<DeadlineInfo['tone'], string> = {
   later: 'bg-muted text-muted-foreground',
 }
 
-export function DeadlineTag({ info }: { info: DeadlineInfo }) {
+/** ‘마감 12월 20일’ 바로 뒤에 붙일 때 ‘마감’을 반복하지 않는 짧은 문구 */
+function compactDeadlineLabel(info: DeadlineInfo): string {
+  if (info.tone === 'past') return '지남'
+  if (info.tone === 'today') return '오늘'
+  if (info.days !== null) return `${info.days}일 전`
+  return info.label
+}
+
+export function DeadlineTag({ info, compact = false }: { info: DeadlineInfo; compact?: boolean }) {
   return (
     <span className={cn('caption-4 inline-flex rounded-full px-2 whitespace-nowrap', DEADLINE_TONE[info.tone])}>
-      {info.label}
+      {compact ? compactDeadlineLabel(info) : info.label}
     </span>
   )
 }
@@ -94,6 +105,7 @@ const PROGRESS_STYLE = {
     meta: 'caption-2 text-muted-foreground',
     date: 'caption-2 text-muted-foreground',
     dateIcon: false,
+    dot: true,
   },
   card: {
     badge: 'lg',
@@ -101,8 +113,10 @@ const PROGRESS_STYLE = {
     meta: 'body-5 text-ink-secondary',
     date: 'body-4 inline-flex items-center gap-1 whitespace-nowrap text-foreground tabular-nums',
     dateIcon: true,
+    // 카드마다 반복되는 장식을 줄인다. 결과는 배지 글자와 톤으로 그대로 읽힌다.
+    dot: false,
   },
-} as const satisfies Record<string, { badge: BadgeSize; stage: string; meta: string; date: string; dateIcon: boolean }>
+} as const satisfies Record<string, { badge: BadgeSize; stage: string; meta: string; date: string; dateIcon: boolean; dot: boolean }>
 
 /**
  * 현재 전형 진행 요약. 지원 현황 카드와 공고 상세 머리말이 같은 규칙(describeProgress)을 쓴다.
@@ -128,14 +142,14 @@ export function StageProgress({
     case 'none':
       return (
         <div className={wrap}>
-          <ResultBadge result="none" size={style.badge} />
+          <ResultBadge result="none" size={style.badge} dot={style.dot} />
         </div>
       )
     case 'failed':
       return (
         <div className={wrap}>
           <Badge size={badge} className={resultTone('failed')}>
-            <Dot />
+            {style.dot && <Dot />}
             {shortStageName(view.stage)} 탈락
           </Badge>
         </div>
@@ -144,7 +158,7 @@ export function StageProgress({
       return (
         <div className={wrap}>
           <Badge size={badge} className={INTERVIEW_UPCOMING_TONE}>
-            <Dot />
+            {style.dot && <Dot />}
             {view.date ? `${view.stage.name} 예정` : view.stage.name}
           </Badge>
           {view.date ? (
@@ -164,14 +178,14 @@ export function StageProgress({
       return (
         <div className={wrap}>
           <span className={style.stage}>{view.stage.name}</span>
-          <ResultBadge result="pending" size={style.badge} />
+          <ResultBadge result="pending" size={style.badge} dot={style.dot} />
         </div>
       )
     case 'awaiting-next':
       return (
         <div className={wrap}>
           <Badge size={badge} className={resultTone('passed', getPassedKind(view.stage, posting.stages))}>
-            <Dot />
+            {style.dot && <Dot />}
             {shortStageName(view.stage)} 합격
           </Badge>
           {separator}
@@ -182,7 +196,7 @@ export function StageProgress({
       return (
         <div className={wrap}>
           <span className={style.stage}>{view.stage.name}</span>
-          <ResultBadge result="passed" passedKind={getPassedKind(view.stage, posting.stages)} size={style.badge} />
+          <ResultBadge result="passed" passedKind={getPassedKind(view.stage, posting.stages)} size={style.badge} dot={style.dot} />
         </div>
       )
   }
