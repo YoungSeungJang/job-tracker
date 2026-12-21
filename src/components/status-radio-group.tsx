@@ -27,11 +27,11 @@ export function StatusRadioGroup({ idPrefix, value, onChange, labelledBy, descri
           <Label
             key={status}
             htmlFor={id}
-            className="group/status flex h-full cursor-pointer items-start gap-3 rounded-xl border border-input bg-card px-4 py-3 leading-normal font-normal transition-colors duration-300 ease-smooth hover:border-input-hover has-data-checked:border-primary has-data-checked:bg-brand-soft has-data-checked:shadow-[inset_0_0_0_1px_var(--color-primary)]"
+            className="group/status flex h-full cursor-pointer items-start gap-3 rounded-xl border border-input bg-card px-4 py-3 leading-normal font-normal transition-colors duration-300 ease-smooth hover:border-input-hover has-data-checked:border-ink has-data-checked:bg-brand-soft has-data-checked:shadow-[inset_0_0_0_1px_var(--color-ink)]"
           >
             <RadioGroupItem id={id} value={status} className="mt-0.5 border-input bg-card" />
             <span className="grid gap-0.5">
-              <span className="body-5 group-has-data-checked/status:font-semibold group-has-data-checked/status:text-primary">
+              <span className="body-5 group-has-data-checked/status:font-semibold group-has-data-checked/status:text-foreground">
                 {STATUS_LABEL[status]}
               </span>
               <span className="caption-5 text-muted-foreground">{STATUS_HINT[status]}</span>

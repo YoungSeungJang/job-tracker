@@ -12,8 +12,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        // 주요 버튼: 잉크 면 + 라임 글자
-        default: "bg-primary text-primary-foreground hover:bg-ink-hover",
+        // 주요 버튼: 라임 면 + 잉크 글자 (브랜드 Primary)
+        default: "bg-primary text-primary-foreground hover:bg-brand-hover",
         // 보조 버튼: 흰 면 + 강한 테두리 + 잉크 글자
         secondary: "border-input bg-card text-foreground hover:bg-muted",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -22,7 +22,8 @@ const buttonVariants = cva(
         "destructive-ghost": "text-ink-secondary hover:bg-muted hover:text-foreground",
         outline:
           "border-border bg-card text-muted-foreground enabled:hover:bg-muted enabled:hover:text-foreground",
-        link: "text-primary underline-offset-3 hover:text-ink-hover hover:underline",
+        // 링크 글자는 잉크. 흰 바탕에 라임 글자를 쓰지 않는다.
+        link: "text-foreground underline-offset-3 hover:text-ink-hover hover:underline",
       },
       size: {
         default: "min-h-10 px-3 py-2 button-md",

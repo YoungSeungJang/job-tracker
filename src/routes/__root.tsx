@@ -70,8 +70,14 @@ function useFocusOnNavigate() {
   )
 }
 
+/**
+ * 현재 화면은 선택 상태의 옅은 라임 면과 잉크 글자로 표시하고, aria-current로 보조 기술에도 알린다.
+ * 본문 제목이 같은 화면 이름을 크게 보여 주므로 굵기는 올리지 않아 머리글의 강도를 낮춘다.
+ * 다른 메뉴의 hover는 무채색 옅은 면(canvas)이라 선택 표시와 섞이지 않는다.
+ * 바깥 바(rounded-2xl, 안쪽 여백 8px) 안의 링크 반경은 16 − 8 = 8px(rounded-lg)이다.
+ */
 const NAV_LINK =
-  'body-5 inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-muted-foreground no-underline transition-colors duration-300 ease-smooth hover:bg-muted hover:text-foreground aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary'
+  'body-5 inline-flex min-h-10 items-center rounded-lg px-3 py-2 text-muted-foreground no-underline transition-colors duration-300 ease-smooth hover:bg-surface-hover hover:text-foreground aria-[current=page]:bg-brand-soft aria-[current=page]:text-foreground'
 
 function AppBar() {
   // 지원 현황(/)에는 본문 머리에 같은 ‘공고 등록’ 주요 버튼이 있으므로 내비의 링크는 감춘다.
@@ -151,8 +157,9 @@ function BrandMark() {
   return (
     <svg className="shrink-0" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
       <rect width="28" height="28" rx="8" className="fill-ink" />
-      <path d="M8 10h12M8 14h8M8 18h5" className="stroke-surface" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="19.5" cy="18" r="2.5" className="fill-surface" />
+      {/* 로고 심볼: 잉크 바탕 위의 라임 선과 점 */}
+      <path d="M8 10h12M8 14h8M8 18h5" className="stroke-brand" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="19.5" cy="18" r="2.5" className="fill-brand" />
     </svg>
   )
 }
