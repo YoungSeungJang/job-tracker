@@ -186,6 +186,15 @@ export function describeProgress(posting: Pick<Posting, 'status' | 'stages'>): P
   return { kind: 'awaiting-next', stage }
 }
 
+/**
+ * 아직 지원하기 전의 공고인지: 지원 예정이고 기록된 합격·탈락이 하나도 없다.
+ * 이때 기본 전형의 ‘대기’는 결과를 기다리는 상태가 아니므로 카드에서 전형 요약 대신 마감일만 보여 준다.
+ * 합격·탈락 기록이 있는 채로 지원 예정으로 옮긴 공고는 기록을 그대로 보여 준다.
+ */
+export function isBeforeApplication(posting: Pick<Posting, 'status' | 'stages'>): boolean {
+  return posting.status === 'planned' && posting.stages.every((stage) => stage.result === 'pending')
+}
+
 /* ───────── 서류 탈락 후 자동 종료 판단 ───────── */
 
 /**

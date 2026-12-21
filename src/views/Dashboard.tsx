@@ -35,7 +35,7 @@ import { DEFAULT_FILTERS, STATUS_LABEL, STATUS_ORDER } from '@/labels'
 import { cn } from '@/lib/utils'
 import { isClosedColumnCollapsed, type ClosedColumnFold } from '@/store/ui'
 import type { ApplicationStatus, ListFilters, Posting, ResultFilter, SortKey } from '@/types'
-import { formatDate, getDeadlineInfo, matchesListFilters } from '@/utils'
+import { formatDate, getDeadlineInfo, isBeforeApplication, matchesListFilters } from '@/utils'
 import { UpcomingSummary } from './dashboard/UpcomingSummary'
 
 interface DashboardProps {
@@ -127,8 +127,11 @@ function foldFilterKey(filters: ListFilters): string {
   return JSON.stringify([filters.query.trim(), filters.status, filters.result])
 }
 
-/** 좁은 화면에서 상태 바로 가기 막대(top-20)와 앱 바에 제목이 가리지 않도록 스크롤 여백을 둔다. */
-const SCROLL_MARGIN = 'scroll-mt-36 md:scroll-mt-24'
+/**
+ * 스크롤로 데려온 제목과 카드가 가리지 않도록 둔 여백.
+ * 세로 목록(lg 미만): 앱 바와 상태 바로 가기 막대(top-20) 아래. 3열 보드(lg 이상): 앱 바와 고정된 열 제목 아래.
+ */
+const SCROLL_MARGIN = 'scroll-mt-36 lg:scroll-mt-32'
 
 export function Dashboard({
   postings,
@@ -180,6 +183,8 @@ export function Dashboard({
   const hiddenByStatus = (status: ApplicationStatus) => boardFilters.status !== 'all' && boardFilters.status !== status
   /** 열 제목과 바로 가기에 같이 보여 줄 건수 */
   const columnCount = (status: ApplicationStatus) => hiddenByStatus(status) ? statusCounts[status] : columns[status].length
+  /** 검색·상태·결과 조건에 맞는 공고가 하나도 없다. 위쪽 안내 하나로 알리고 열마다 같은 안내를 되풀이하지 않는다. */
+  const noResults = filtersActive && visibleCount === 0
 
   /* 종료 열 접기. 새로 종료된 공고나 다른 조건으로 찾은 결과는 접힌 열에 가리지 않는다(isClosedColumnCollapsed). */
   const closedIds = useMemo(() => postings.filter(({ status }) => status === 'closed').map(({ id }) => id), [postings])
@@ -314,7 +319,8 @@ export function Dashboard({
                   <ConfirmDelete target={`예시 공고 ${sampleCount}건`} label="예시 지우기" onConfirm={onClearSamples} />
                 </>
               )}
-              {filtersActive && (
+              {/* 결과가 하나도 없으면 아래 안내가 초기화 버튼을 하나만 갖는다. */}
+              {filtersActive && !noResults && (
                 <Button variant="ghost" size="sm" onClick={resetFilters}>조건 초기화</Button>
               )}
             </div>
@@ -328,8 +334,8 @@ export function Dashboard({
           {filtersActive ? `조건에 맞는 공고 ${visibleCount}건` : `공고 ${visibleCount}건`}
         </p>
 
-        {/* 조건에 맞는 공고가 없어도 세 열은 그대로 두고, 위에서 바로 조건을 풀 수 있게 한다. */}
-        {filtersActive && visibleCount === 0 && (
+        {/* 조건에 맞는 공고가 없어도 세 열은 그대로 두고, 이 안내 하나에서 조건을 풀 수 있게 한다. */}
+        {noResults && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
             <p className="body-6 min-w-0 flex-1 text-muted-foreground">조건에 맞는 공고가 없습니다.</p>
             <Button variant="secondary" size="sm" onClick={resetFilters}>조건 초기화</Button>
@@ -351,7 +357,7 @@ export function Dashboard({
             },
           }}
         >
-          <div className="grid gap-6 md:grid-cols-3 md:gap-4">
+          <div className="grid gap-6 lg:grid-cols-3 lg:gap-4">
             {STATUS_ORDER.map((status) => (
               <StatusColumn
                 key={status}
@@ -361,6 +367,7 @@ export function Dashboard({
                 total={statusCounts[status]}
                 filtered={queryActive}
                 hiddenByStatus={hiddenByStatus(status)}
+                noResults={noResults}
                 fold={status === 'closed' && statusCounts.closed > 0 ? { collapsed: closedCollapsed, onToggle: toggleClosed } : undefined}
                 dragSource={activePosting?.status ?? null}
                 activeId={activeId}
@@ -420,6 +427,7 @@ function StatusColumn({
   total,
   filtered,
   hiddenByStatus,
+  noResults,
   fold,
   dragSource,
   activeId,
@@ -434,6 +442,8 @@ function StatusColumn({
   total: number
   filtered: boolean
   hiddenByStatus: boolean
+  /** 보드 전체에 조건에 맞는 공고가 없음. 안내는 보드 위에 하나만 두고 열에서는 되풀이하지 않는다. */
+  noResults: boolean
   /** 접고 펼칠 수 있는 열(종료)일 때만 준다 */
   fold?: { collapsed: boolean; onToggle: () => void }
   dragSource: ApplicationStatus | null
@@ -447,28 +457,47 @@ function StatusColumn({
   const listId = `column-list-${status}`
   const isTarget = dragSource !== null && dragSource !== status
   const isActiveTarget = isTarget && isOver
-  const canFold = fold !== undefined && !hiddenByStatus
+  // 조건 때문에 이 열에 보일 공고가 없으면 접을 것도 없으므로 접기 버튼과 접힘 안내를 두지 않는다.
+  const canFold = fold !== undefined && !hiddenByStatus && !(count === 0 && (filtered || noResults))
   // 접어도 열 자체는 놓을 수 있는 영역으로 남는다. 카드 목록만 그리지 않는다.
   const collapsed = canFold && fold.collapsed
   const shown = hiddenByStatus ? [] : postings
   const sourceIndex = shown.findIndex(({ id }) => id === activeId)
   const placeholder = cn(
-    'caption-2 rounded-xl border border-dashed border-input px-3 py-4 text-muted-foreground md:bg-card/60',
-    isActiveTarget && 'md:border-ink md:text-foreground',
+    'caption-2 rounded-xl border border-dashed border-input px-3 py-4 text-muted-foreground lg:bg-card/60',
+    isActiveTarget && 'lg:border-ink lg:text-foreground',
   )
+  /*
+   * 빈 열의 안내. 점선 상자는 공고가 아직 없는 열의 시작 안내와 끌어 놓을 자리에만 쓰고,
+   * 조건 때문에 비어 보이는 열은 장식 없이 짧은 글로 알린다. 보드 전체가 0건이면 위쪽 안내 하나로 충분하다.
+   */
+  const emptyNote = hiddenByStatus
+    ? '지원 상태 조건으로 숨겼습니다.'
+    : noResults
+      ? null
+      : filtered
+        ? '조건에 맞는 공고가 없습니다.'
+        : null
 
   return (
     <section
       ref={setNodeRef}
       aria-labelledby={headingId}
       className={cn(
-        'grid content-start gap-2 transition-colors duration-300 ease-smooth md:min-h-72 md:rounded-3xl md:border md:border-border md:bg-muted md:p-3',
+        'grid content-start gap-2 transition-colors duration-300 ease-smooth lg:min-h-72 lg:rounded-3xl lg:border lg:border-border lg:bg-muted lg:p-3',
         SCROLL_MARGIN,
-        isTarget && 'md:border-dashed md:border-input',
-        isActiveTarget && 'md:border-solid md:border-ink md:bg-brand-soft',
+        isTarget && 'lg:border-dashed lg:border-input',
+        isActiveTarget && 'lg:border-solid lg:border-ink lg:bg-brand-soft',
       )}
     >
-      <div className="flex min-h-8 items-center justify-between gap-2 md:pl-1">
+      {/*
+        3열 보드에서는 목록이 길어도 열 제목, 건수, 접기 버튼이 앱 바(아래 끝 70px) 바로 아래에 붙어 있다.
+        열(section) 안에서만 붙으므로 열 끝에 닿으면 함께 올라간다. 배경은 열의 현재 면(놓을 자리 표시 포함)을 그대로 이어받는다.
+        세로 목록에서는 상태 바로 가기 막대를 쓴다.
+        세 열의 제목 줄은 접기 버튼(40px)이 있든 없든 같은 높이라 제목과 첫 카드의 위치가 열마다 같다.
+        높이는 안쪽 여백을 포함하므로 세로 목록은 40px(min-h-10), 3열 보드는 버튼 40px + 위아래 8px = 56px(lg:min-h-14)이다.
+      */}
+      <div className="flex min-h-10 items-center justify-between gap-2 lg:sticky lg:top-18 lg:z-20 lg:-my-2 lg:min-h-14 lg:bg-inherit lg:py-2 lg:pl-1">
         {/* 바로 가기로 이동하면 이 제목에 포커스를 준다. */}
         <h2 id={headingId} tabIndex={-1} className="title-3 inline-flex items-center gap-2">
           {STATUS_LABEL[status]}
@@ -482,7 +511,7 @@ function StatusColumn({
         </h2>
         <div className="flex items-center gap-2">
           {isActiveTarget && (
-            <span className="caption-3 hidden items-center gap-1 text-foreground md:inline-flex" aria-hidden="true">
+            <span className="caption-3 hidden items-center gap-1 text-foreground lg:inline-flex" aria-hidden="true">
               <ArrowRight className="size-3.5" />
               여기에 놓기
             </span>
@@ -491,7 +520,7 @@ function StatusColumn({
             <Button
               variant="ghost"
               size="sm"
-              className="-my-1 px-2"
+              className="px-2"
               aria-expanded={!collapsed}
               aria-controls={listId}
               onClick={fold.onToggle}
@@ -508,26 +537,22 @@ function StatusColumn({
         <p className={placeholder}>
           {isTarget
             ? `여기에 놓으면 ${STATUS_LABEL[status]} 상태가 되고 목록을 펼칩니다.`
-            : filtered && count === 0
-              ? '조건에 맞는 공고가 없습니다.'
-              : `공고 ${count}건을 접어 두었습니다.`}
+            : `공고 ${count}건을 접어 두었습니다.`}
         </p>
       )}
 
       {/* 접은 동안에도 aria-controls가 가리킬 수 있도록 목록 자리는 남겨 둔다. */}
       <div id={listId} hidden={collapsed}>
         {collapsed ? null : shown.length === 0 ? (
-          <p className={placeholder}>
-            {hiddenByStatus
-              ? '지원 상태 조건으로 숨겼습니다.'
-              : isTarget
-                ? `여기에 놓으면 ${STATUS_LABEL[status]} 상태가 됩니다.`
-                : filtered
-                  ? '조건에 맞는 공고가 없습니다.'
-                  : COLUMN_EMPTY[status]}
-          </p>
+          isTarget && !hiddenByStatus ? (
+            <p className={placeholder}>여기에 놓으면 {STATUS_LABEL[status]} 상태가 됩니다.</p>
+          ) : emptyNote ? (
+            <p className="caption-2 px-1 text-muted-foreground">{emptyNote}</p>
+          ) : !filtered && !noResults ? (
+            <p className={placeholder}>{COLUMN_EMPTY[status]}</p>
+          ) : null
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card md:grid md:gap-2 md:divide-y-0 md:overflow-visible md:rounded-none md:border-0 md:bg-transparent">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card lg:grid lg:gap-2 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent">
             {shown.map((posting, index) => (
               <PostingCard
                 key={posting.id}
@@ -578,19 +603,19 @@ function PostingCard({
       onPointerDown={(event) => {
         const target = event.target
         if (!(target instanceof Element) || !event.currentTarget.contains(target)) return
-        if (target.closest('button') || !window.matchMedia('(min-width: 48rem)').matches) return
+        if (target.closest('button') || !window.matchMedia('(min-width: 64rem)').matches) return
         if (event.pointerType === 'touch' && !target.closest('[data-drag-handle]')) return
         listeners?.onPointerDown?.(event)
       }}
       className={cn(
         SCROLL_MARGIN,
         // 넓은 화면의 카드는 회색 열 위의 흰 면만으로 구분하고, 테두리는 hover·강조·포커스 때만 그린다.
-        'group/card relative flex items-start gap-2 bg-card px-3 py-3 transition-[color,background-color,border-color,box-shadow] duration-500 ease-smooth hover:bg-surface-hover md:cursor-grab md:rounded-xl md:border md:border-transparent md:hover:border-input md:hover:bg-card',
+        'group/card relative flex items-start gap-2 bg-card px-3 py-3 transition-[color,background-color,border-color,box-shadow] duration-500 ease-smooth hover:bg-surface-hover lg:cursor-grab lg:rounded-xl lg:border lg:border-transparent lg:hover:border-input lg:hover:bg-card',
         isDragging && 'opacity-40',
         // 방금 등록한 공고: 잉크 계열의 안쪽 테두리로 잠깐 강조한다. 좁은 화면 목록에서도 잘리지 않게 안쪽에 그린다.
-        highlighted && 'ring-2 ring-ink ring-inset md:border-ink',
-        isOver && insertAt === 'before' && 'md:before:absolute md:before:inset-x-0 md:before:-top-1 md:before:h-0.5 md:before:bg-ink',
-        isOver && insertAt === 'after' && 'md:before:absolute md:before:inset-x-0 md:before:-bottom-1 md:before:h-0.5 md:before:bg-ink',
+        highlighted && 'ring-2 ring-ink ring-inset lg:border-ink',
+        isOver && insertAt === 'before' && 'lg:before:absolute lg:before:inset-x-0 lg:before:-top-1 lg:before:h-0.5 lg:before:bg-ink',
+        isOver && insertAt === 'after' && 'lg:before:absolute lg:before:inset-x-0 lg:before:-bottom-1 lg:before:h-0.5 lg:before:bg-ink',
       )}
     >
       {/*
@@ -603,7 +628,7 @@ function PostingCard({
         data-drag-handle=""
         aria-hidden="true"
         title="끌어서 다른 지원 상태로 옮기기"
-        className="relative z-10 -ml-1 hidden size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color] duration-300 ease-smooth hover:bg-muted hover:text-foreground active:cursor-grabbing md:inline-flex md:pointer-fine:size-6 md:pointer-fine:text-line-strong md:group-hover/card:text-muted-foreground md:group-focus-within/card:text-muted-foreground"
+        className="relative z-10 -ml-1 hidden size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color] duration-300 ease-smooth hover:bg-muted hover:text-foreground active:cursor-grabbing lg:inline-flex lg:pointer-fine:size-6 lg:pointer-fine:text-line-strong lg:group-hover/card:text-muted-foreground lg:group-focus-within/card:text-muted-foreground"
       >
         <GripVertical className="size-4" />
       </span>
@@ -626,7 +651,9 @@ function CardSummary({
   justAdded?: boolean
 }) {
   const deadline = getDeadlineInfo(posting.deadline)
-  const showDeadline = posting.status === 'planned' && posting.deadline !== ''
+  // 지원 예정 카드는 마감일을 늘 보여 준다. 아직 지원하기 전이면 기본 전형의 ‘대기’는 결과 대기가 아니므로 감춘다.
+  const showDeadline = posting.status === 'planned'
+  const showProgress = !isBeforeApplication(posting)
   const urgent = deadline.tone === 'soon' || deadline.tone === 'today' || deadline.tone === 'past'
 
   return (
@@ -642,7 +669,7 @@ function CardSummary({
             to="/postings/$postingId"
             params={{ postingId: posting.id }}
             draggable={false}
-            className="body-1 min-w-0 text-foreground no-underline wrap-break-word underline-offset-3 after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-ring md:focus-visible:after:outline-offset-2 md:cursor-grab"
+            className="body-1 min-w-0 text-foreground no-underline wrap-break-word underline-offset-3 after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-ring lg:focus-visible:after:outline-offset-2 lg:cursor-grab"
           >
             {posting.company}
             <span className="sr-only">
@@ -658,13 +685,22 @@ function CardSummary({
       </div>
       <p className="body-6 text-muted-foreground wrap-break-word">{posting.role}</p>
 
-      {/* 읽는 순서: 회사명 → 직무명 → 현재 전형과 결과. 지원 예정의 마감은 그 아래 회색 줄로 둔다. */}
-      <StageProgress posting={posting} variant="card" className="pt-1" />
+      {/*
+        읽는 순서: 회사명 → 직무명 → 현재 전형과 결과 → 지원 예정의 마감.
+        지원 전 카드(지원 예정, 합격·탈락 기록 없음)는 전형 요약 없이 마감 줄만 둔다.
+      */}
+      {showProgress && <StageProgress posting={posting} variant="card" className="pt-1" />}
 
       {showDeadline && (
-        <p className="caption-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground">
-          <span>마감 {formatDate(posting.deadline)}</span>
-          {urgent && <DeadlineTag info={deadline} compact />}
+        <p className={cn('caption-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-muted-foreground', !showProgress && 'pt-1')}>
+          {deadline.tone === 'none' ? (
+            <span>마감일 없음</span>
+          ) : (
+            <>
+              <span>마감 {formatDate(posting.deadline)}</span>
+              {urgent && <DeadlineTag info={deadline} compact />}
+            </>
+          )}
         </p>
       )}
     </div>
@@ -786,7 +822,7 @@ function ColumnJump({ count, onJump }: { count: (status: ApplicationStatus) => n
   return (
     <nav
       aria-label="지원 상태별 바로 가기"
-      className="sticky top-20 z-20 rounded-xl border border-border bg-card/82 p-1 backdrop-blur-md md:hidden"
+      className="sticky top-20 z-20 rounded-xl border border-border bg-card/82 p-1 backdrop-blur-md lg:hidden"
     >
       <ul className="grid grid-cols-3 gap-1">
         {STATUS_ORDER.map((status) => (
