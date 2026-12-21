@@ -6,16 +6,8 @@ import type { ApplicationStatus, Posting, StageResult } from '@/types'
 import { describeProgress, formatDate, shortStageName, type DeadlineInfo } from '@/utils'
 import { INTERVIEW_UPCOMING_TONE, passedKind as getPassedKind, resultTone, type PassedKind } from './status-tones'
 
-const BADGE_BASE = 'caption-3 h-auto gap-1 rounded-full px-2 py-0.5'
-/**
- * 지원 현황 카드에서 현재 전형 결과를 한 단계 크게(Title 4, 14/20 Medium) 보여 줄 때.
- * 배지 기본 클래스의 text-xs가 이름 붙은 글자 스타일보다 뒤에 생성되므로 text-sm으로 직접 덮는다.
- */
-const BADGE_LARGE = 'h-auto gap-1 rounded-full px-2 py-0.5 text-sm font-medium'
-
-type BadgeSize = 'default' | 'large'
-
-const BADGE_SIZE: Record<BadgeSize, string> = { default: BADGE_BASE, large: BADGE_LARGE }
+/** 배지 글자 크기. default는 Caption 3, lg는 지원 현황 카드의 Title 4 (ui/badge의 size 변형) */
+type BadgeSize = 'default' | 'lg'
 
 const STATUS_TONE: Record<ApplicationStatus, string> = {
   planned: 'bg-planned-soft text-planned-fg',
@@ -29,7 +21,7 @@ function Dot() {
 
 export function StatusBadge({ status }: { status: ApplicationStatus }) {
   return (
-    <Badge className={cn(BADGE_BASE, STATUS_TONE[status])}>
+    <Badge className={STATUS_TONE[status]}>
       <Dot />
       {STATUS_LABEL[status]}
     </Badge>
@@ -50,10 +42,10 @@ export function ResultBadge({
   size?: BadgeSize
 }) {
   if (result === 'none') {
-    return <Badge className={cn(BADGE_SIZE[size], resultTone('none'))}>전형 없음</Badge>
+    return <Badge size={size} className={resultTone('none')}>전형 없음</Badge>
   }
   return (
-    <Badge className={cn(BADGE_SIZE[size], resultTone(result, passedKind))}>
+    <Badge size={size} className={resultTone(result, passedKind)}>
       <Dot />
       {RESULT_LABEL[result]}
     </Badge>
@@ -63,7 +55,7 @@ export function ResultBadge({
 export function SampleBadge() {
   return (
     <Badge
-      className={cn(BADGE_BASE, 'border border-dashed border-sample-border bg-sample-soft text-sample-fg')}
+      className="border-dashed border-sample-border bg-sample-soft text-sample-fg"
       title="시연용 예시 데이터입니다. 실제 기록이 아닙니다."
     >
       예시
@@ -104,7 +96,7 @@ const PROGRESS_STYLE = {
     dateIcon: false,
   },
   card: {
-    badge: 'large',
+    badge: 'lg',
     stage: 'body-5 text-foreground',
     meta: 'body-5 text-ink-secondary',
     date: 'body-4 inline-flex items-center gap-1 whitespace-nowrap text-foreground tabular-nums',
@@ -128,7 +120,7 @@ export function StageProgress({
 }) {
   const view = describeProgress(posting)
   const style = PROGRESS_STYLE[variant]
-  const badge = BADGE_SIZE[style.badge]
+  const badge = style.badge
   const wrap = cn('flex flex-wrap items-center gap-x-2 gap-y-1', className)
   const separator = <span className="caption-2 text-muted-foreground" aria-hidden="true">·</span>
 
@@ -142,7 +134,7 @@ export function StageProgress({
     case 'failed':
       return (
         <div className={wrap}>
-          <Badge className={cn(badge, resultTone('failed'))}>
+          <Badge size={badge} className={resultTone('failed')}>
             <Dot />
             {shortStageName(view.stage)} 탈락
           </Badge>
@@ -151,7 +143,7 @@ export function StageProgress({
     case 'interview-upcoming':
       return (
         <div className={wrap}>
-          <Badge className={cn(badge, INTERVIEW_UPCOMING_TONE)}>
+          <Badge size={badge} className={INTERVIEW_UPCOMING_TONE}>
             <Dot />
             {view.date ? `${view.stage.name} 예정` : view.stage.name}
           </Badge>
@@ -178,7 +170,7 @@ export function StageProgress({
     case 'awaiting-next':
       return (
         <div className={wrap}>
-          <Badge className={cn(badge, resultTone('passed', getPassedKind(view.stage, posting.stages)))}>
+          <Badge size={badge} className={resultTone('passed', getPassedKind(view.stage, posting.stages))}>
             <Dot />
             {shortStageName(view.stage)} 합격
           </Badge>
