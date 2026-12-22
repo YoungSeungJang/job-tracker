@@ -3,6 +3,7 @@ import { useAtom, useSetAtom } from 'jotai'
 import { useCallback, useEffect } from 'react'
 import { dashboardSearchSchema } from '@/data/schemas'
 import { usePostingActions, usePostings } from '@/data/postings'
+import { useCreatePosting } from '@/hooks/use-create-posting'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { DEFAULT_FILTERS } from '@/labels'
 import { closedColumnFoldAtom, lastDashboardSearchAtom, recentlyAddedPostingAtom } from '@/store/ui'
@@ -25,6 +26,7 @@ function DashboardPage() {
   const [recentlyAdded, setRecentlyAdded] = useAtom(recentlyAddedPostingAtom)
   const endHighlight = useCallback(() => setRecentlyAdded(null), [setRecentlyAdded])
   const [closedFold, setClosedFold] = useAtom(closedColumnFoldAtom)
+  const createPosting = useCreatePosting()
 
   // 공고를 등록하고 돌아올 때 이어 쓸 수 있도록 마지막 조건을 기억한다.
   useEffect(() => {
@@ -44,6 +46,8 @@ function DashboardPage() {
       onClosedFoldChange={setClosedFold}
       onLoadSamples={loadSamples}
       onClearSamples={clearSamples}
+      // 드로어에서 등록하면 지원 현황에 그대로 머문다. 지금 조건이 새 공고를 가릴 때만 조건을 바꾼다.
+      onCreatePosting={(values) => createPosting(values, { filters, replace: true })}
     />
   )
 }

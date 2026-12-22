@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { Link } from '@tanstack/react-router'
-import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Ellipsis, GripVertical, Plus, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Ellipsis, GripVertical, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ConfirmDelete } from '@/components/confirm-delete'
 import { SelectInput, type SelectOption } from '@/components/select-field'
@@ -34,8 +34,10 @@ import { Input } from '@/components/ui/input'
 import { DEFAULT_FILTERS, STATUS_LABEL, STATUS_ORDER } from '@/labels'
 import { cn } from '@/lib/utils'
 import { isClosedColumnCollapsed, type ClosedColumnFold } from '@/store/ui'
+import type { PostingFormValues } from '@/data/schemas'
 import type { ApplicationStatus, ListFilters, Posting, ResultFilter, SortKey } from '@/types'
 import { formatDate, getDeadlineInfo, isBeforeApplication, matchesListFilters } from '@/utils'
+import { NewPostingSheet } from './dashboard/NewPostingSheet'
 import { UpcomingSummary } from './dashboard/UpcomingSummary'
 
 interface DashboardProps {
@@ -53,6 +55,8 @@ interface DashboardProps {
   onClosedFoldChange: (fold: ClosedColumnFold | null) => void
   onLoadSamples: () => void
   onClearSamples: () => void
+  /** 등록 드로어에서 저장. 강조·토스트·조건 초기화 같은 후처리는 라우트가 맡는다. */
+  onCreatePosting: (values: PostingFormValues) => void
 }
 
 const SORT_OPTIONS: readonly SelectOption<SortKey>[] = [
@@ -145,6 +149,7 @@ export function Dashboard({
   onClosedFoldChange,
   onLoadSamples,
   onClearSamples,
+  onCreatePosting,
 }: DashboardProps) {
   const isEmpty = postings.length === 0
   const sampleCount = postings.filter((posting) => posting.isSample).length
@@ -286,9 +291,7 @@ export function Dashboard({
           {!isEmpty && (
             <SearchInput value={filters.query} onCommit={(query) => update({ query })} className="min-w-0 flex-1 md:w-72 md:flex-none" />
           )}
-          <Button asChild className={cn(isEmpty && 'ml-auto')}>
-            <Link to="/postings/new"><Plus />공고 등록</Link>
-          </Button>
+          <NewPostingSheet onSubmit={onCreatePosting} className={cn(isEmpty && 'ml-auto')} />
         </div>
       </header>
 

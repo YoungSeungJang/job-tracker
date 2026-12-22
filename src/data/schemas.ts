@@ -116,7 +116,7 @@ const dateInput = z.string().transform((value) => (isValidDateString(value) ? va
 
 export const postingFormSchema = z.object({
   company: z.string().trim().min(1, { error: '회사명을 입력해 주세요.' }).max(100),
-  role: z.string().trim().min(1, { error: '직무를 입력해 주세요. 예: 백엔드 개발자' }).max(100),
+  role: z.string().trim().min(1, { error: '직무를 입력해 주세요.' }).max(100),
   url: z.string().transform((value, ctx) => {
     const check = checkUrlInput(value)
     if (check.ok) return check.value
