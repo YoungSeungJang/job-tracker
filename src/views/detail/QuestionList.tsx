@@ -1,8 +1,10 @@
-import { ConfirmDelete } from '@/components/confirm-delete'
-import { Button } from '@/components/ui/button'
+import { Pencil } from 'lucide-react'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useInlineEdit } from '@/hooks/use-inline-edit'
 import type { QuestionNote } from '@/types'
 import { QuestionForm, type QuestionFormCopy } from './forms'
+import { RowMenu } from './RowMenu'
+import { AddButton, EmptyLine } from './SectionHead'
 
 export interface QuestionListCopy extends QuestionFormCopy {
   /** 예: "예상 질문", "받은 질문" */
@@ -20,13 +22,16 @@ interface QuestionListProps {
   onDelete: (item: QuestionNote) => void
 }
 
+/** 질문 목록과 그 아래의 접힌 추가 폼. 목록이 비었으면 한 줄 안내와 추가 버튼만 보인다. */
 export function QuestionList({ idPrefix, items, copy, onAdd, onSave, onDelete }: QuestionListProps) {
+  const adding = useInlineEdit()
+
   return (
     <div className="grid gap-3">
       {items.length === 0 ? (
-        <p className="body-6 rounded-xl border border-dashed border-input p-4 text-muted-foreground">{copy.emptyText}</p>
+        <EmptyLine>{copy.emptyText}</EmptyLine>
       ) : (
-        <ol className="grid gap-2">
+        <ol className="grid gap-3">
           {items.map((item, index) => (
             <QuestionItem
               key={item.id}
@@ -39,14 +44,20 @@ export function QuestionList({ idPrefix, items, copy, onAdd, onSave, onDelete }:
           ))}
         </ol>
       )}
-      <QuestionForm
-        idPrefix={`${idPrefix}-new`}
-        ariaLabel={copy.addLabel}
-        copy={copy}
-        emptyMessage={`추가할 ${copy.questionLabel}을 입력해 주세요.`}
-        mode={{ kind: 'add', submitLabel: copy.addLabel }}
-        onSubmit={({ question, note }) => onAdd(question, note)}
-      />
+      {adding.editing ? (
+        <QuestionForm
+          idPrefix={`${idPrefix}-new`}
+          ariaLabel={copy.addLabel}
+          copy={copy}
+          emptyMessage={`추가할 ${copy.questionLabel}을 입력해 주세요.`}
+          mode={{ kind: 'add', submitLabel: copy.addLabel, onCancel: adding.close }}
+          onSubmit={({ question, note }) => onAdd(question, note)}
+        />
+      ) : (
+        <AddButton ref={adding.triggerRef} onClick={adding.open}>
+          {copy.addLabel}
+        </AddButton>
+      )}
     </div>
   )
 }
@@ -73,7 +84,7 @@ function QuestionItem({
 
   if (edit.editing) {
     return (
-      <li className="rounded-lg border border-ink bg-card px-4 py-3">
+      <li>
         <QuestionForm
           idPrefix={item.id}
           ariaLabel={`${name} 수정`}
@@ -91,17 +102,20 @@ function QuestionItem({
   }
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-card px-4 py-3">
-      <div className="grid min-w-0 flex-[1_1_320px] gap-1">
-        <p className="body-2 whitespace-pre-wrap">
-          <span className="caption-3 mr-2 inline-block rounded-sm bg-muted px-1 align-[1px] text-muted-foreground" aria-hidden="true">
-            Q{index + 1}
-          </span>
+    <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3">
+      <span
+        className="caption-3 mt-0.5 inline-flex min-w-8 justify-center rounded-sm bg-muted px-1 text-muted-foreground tabular-nums"
+        aria-hidden="true"
+      >
+        Q{index + 1}
+      </span>
+      <div className="grid min-w-0 gap-1">
+        <p className="body-2 wrap-break-word whitespace-pre-wrap">
           <span className="sr-only">{name}: </span>
           {item.question}
         </p>
         {item.note ? (
-          <p className="body-6 whitespace-pre-wrap">
+          <p className="body-6 wrap-break-word whitespace-pre-wrap text-ink-secondary">
             <span className="sr-only">{copy.noteLabel}: </span>
             {item.note}
           </p>
@@ -109,18 +123,17 @@ function QuestionItem({
           <p className="caption-2 text-muted-foreground">{copy.noteLabel} 없음</p>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-1">
-        <Button
-          ref={edit.triggerRef}
-          variant="ghost"
-          size="sm"
-          aria-label={`${name} 수정: ${shorten(item.question)}`}
-          onClick={edit.open}
-        >
+      <RowMenu
+        label={`${name} 메뉴: ${shorten(item.question)}`}
+        triggerRef={edit.triggerRef}
+        className="-mt-2"
+        remove={{ target: name, onConfirm: onDelete }}
+      >
+        <DropdownMenuItem onSelect={edit.open}>
+          <Pencil />
           수정
-        </Button>
-        <ConfirmDelete target={name} onConfirm={onDelete} />
-      </div>
+        </DropdownMenuItem>
+      </RowMenu>
     </li>
   )
 }

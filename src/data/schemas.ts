@@ -165,6 +165,16 @@ export type RequirementValues = z.output<ReturnType<typeof requirementSchema>>
 
 /* ───────── 전체 현황 검색 조건 (URL 검색 파라미터) ───────── */
 
+/* 공고 상세의 탭. 기본 탭(진행 현황)은 주소에 남기지 않아 기존 상세 주소(/postings/:id)가 그대로 열린다.
+   알 수 없는 값은 기본 탭으로 되돌린다. */
+export const DETAIL_TABS = ['progress', 'documents', 'interview'] as const
+export type DetailTab = (typeof DETAIL_TABS)[number]
+export const DEFAULT_DETAIL_SEARCH: { tab: DetailTab } = { tab: 'progress' }
+
+export const detailSearchSchema = z.object({
+  tab: z.enum(DETAIL_TABS).catch('progress').default('progress'),
+})
+
 export const dashboardSearchSchema = z.object({
   query: z.string().max(100).catch('').default(''),
   status: z.enum(['all', ...STATUS_VALUES]).catch('all').default('all'),

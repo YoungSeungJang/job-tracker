@@ -11,21 +11,20 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { ArrowDown, ArrowUp, GripVertical } from 'lucide-react'
-import { useEffect, useRef } from 'react'
-import { ConfirmDelete } from '@/components/confirm-delete'
+import { ArrowDown, ArrowUp, GripVertical, Pencil } from 'lucide-react'
+import { useId, useRef } from 'react'
 import { SelectInput } from '@/components/select-field'
-import { ResultBadge } from '@/components/status-badges'
 import { passedKind, resultTone, type PassedKind } from '@/components/status-tones'
-import { StatusRadioGroup } from '@/components/status-radio-group'
 import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useInlineEdit } from '@/hooks/use-inline-edit'
-import { RESULT_LABEL, RESULT_ORDER } from '@/labels'
+import { RESULT_LABEL, RESULT_ORDER, STATUS_LABEL, STATUS_ORDER } from '@/labels'
 import { cn, SURFACE } from '@/lib/utils'
 import type { ApplicationStatus, Posting, Stage, StageResult, UpdatePosting } from '@/types'
 import { createId, formatDate, summarizeStages } from '@/utils'
 import { NameDateForm } from './forms'
-import { SectionHead } from './SectionHead'
+import { RowMenu } from './RowMenu'
+import { AddButton, EmptyLine, SectionHead } from './SectionHead'
 
 const STATUS_WITH_PARTICLE: Record<ApplicationStatus, string> = {
   planned: '지원 예정으로',
@@ -34,6 +33,7 @@ const STATUS_WITH_PARTICLE: Record<ApplicationStatus, string> = {
 }
 
 const RESULT_OPTIONS = RESULT_ORDER.map((result) => ({ value: result, label: RESULT_LABEL[result] }))
+const STATUS_OPTIONS = STATUS_ORDER.map((status) => ({ value: status, label: STATUS_LABEL[status] }))
 
 const STAGE_SUGGESTIONS = ['서류 전형', '코딩 테스트', '과제 전형', '인적성 검사', '1차 면접', '2차 면접', '최종 면접', '처우 협의']
 
@@ -49,8 +49,8 @@ interface ProgressSectionProps {
 
 export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressSectionProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  /** 위·아래 버튼으로 옮긴 뒤 다시 포커스를 줄 버튼 id */
-  const pendingFocus = useRef<string | null>(null)
+  const adding = useInlineEdit()
+  const statusId = useId()
   const summary = summarizeStages(posting.stages)
   const { stages } = posting
 
@@ -59,16 +59,8 @@ export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressS
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
-  useEffect(() => {
-    const targetId = pendingFocus.current
-    if (!targetId) return
-    pendingFocus.current = null
-    const element = document.getElementById(targetId)
-    if (element instanceof HTMLButtonElement && !element.disabled) element.focus()
-    else headingRef.current?.focus()
-  }, [stages])
-
   const setStatus = (status: ApplicationStatus) => {
+    if (status === posting.status) return
     onUpdate((p) => ({ ...p, status }), `지원 상태를 ${STATUS_WITH_PARTICLE[status]} 바꿨습니다.`)
   }
 
@@ -81,15 +73,11 @@ export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressS
     onUpdate((p) => ({ ...p, stages: arrayMove(p.stages, from, to) }), `${stage.name} 전형을 ${to + 1}번째 순서로 옮겼습니다.`)
   }
 
+  /** 메뉴의 위·아래로 옮기기. 메뉴가 닫히면 같은 행의 메뉴 버튼으로 포커스가 돌아온다. */
   const moveStage = (index: number, direction: -1 | 1) => {
     const target = index + direction
     if (target < 0 || target >= stages.length) return
     reorder(index, target)
-    const stage = stages[index]
-    const firstOrLast = target === 0 || target === stages.length - 1
-    const keep = direction === -1 ? 'up' : 'down'
-    const other = direction === -1 ? 'down' : 'up'
-    pendingFocus.current = `stage-${stage.id}-${firstOrLast ? other : keep}`
   }
 
   const handleDragEnd = ({ active, over }: DragEndEvent) => {
@@ -121,45 +109,46 @@ export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressS
 
   return (
     <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-progress">
-      <SectionHead id="section-progress" headingRef={headingRef} title="진행 현황">
-        지원 상태와 전형별 결과는 따로 저장됩니다. 후속 전형이 진행되기 전에 서류 탈락을 기록하면 지원 상태가 종료로 바뀔 수 있습니다. 안내에서 실행 취소할 수 있습니다.
-      </SectionHead>
+      {/* 지원 상태는 전형 결과와 따로 저장한다. 큰 선택 상자 셋 대신 하나의 선택 컨트롤로 둔다. */}
+      <div className="grid gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <label htmlFor={statusId} className="title-4">
+            지원 상태
+          </label>
+          <SelectInput
+            id={statusId}
+            aria-describedby={`${statusId}-hint`}
+            className="w-auto min-w-32"
+            value={posting.status}
+            options={STATUS_OPTIONS}
+            onChange={setStatus}
+          />
+        </div>
+        <p id={`${statusId}-hint`} className="caption-2 text-muted-foreground">
+          전형 결과와 따로 저장됩니다. 서류 탈락을 기록하면 종료로 바뀔 수 있고, 안내에서 되돌릴 수 있습니다.
+        </p>
+        {showCloseSuggestion && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <p className="caption-2 text-ink-secondary">
+              현재 전형 결과가 {summary.result === 'failed' ? '탈락' : '모두 합격'}입니다. 지원이 마무리됐다면 종료로 바꿔 둘 수 있습니다.
+            </p>
+            <Button variant="secondary" size="sm" onClick={() => setStatus('closed')}>
+              종료로 바꾸기
+            </Button>
+          </div>
+        )}
+      </div>
 
-      <fieldset className="grid min-w-0 gap-2">
-        <legend id={`status-legend-${posting.id}`} className="title-4 mb-2">
-          지원 상태
-        </legend>
-        <StatusRadioGroup
-          idPrefix={`status-${posting.id}`}
-          value={posting.status}
-          onChange={setStatus}
-          labelledBy={`status-legend-${posting.id}`}
+      <div className="grid gap-3">
+        <SectionHead
+          id="section-progress"
+          headingRef={headingRef}
+          title="전형과 결과"
+          meta={<span className="caption-2 text-muted-foreground">{stages.length}개</span>}
         />
-      </fieldset>
-
-      {showCloseSuggestion && (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl bg-muted px-4 py-3">
-          <p className="caption-2">
-            현재 전형 결과가 {summary.result === 'failed' ? '탈락' : '모두 합격'}입니다. 지원이 마무리됐다면 지원 상태를 종료로 바꿔 둘 수 있습니다.
-          </p>
-          <Button variant="secondary" size="sm" onClick={() => setStatus('closed')}>
-            종료로 바꾸기
-          </Button>
-        </div>
-      )}
-
-      <div className="grid gap-4">
-        <div className="grid gap-0.5">
-          <h3 className="title-3">전형과 결과</h3>
-          <p className="caption-2 text-muted-foreground">
-            전형을 추가하고 끌어서 순서를 바꿀 수 있습니다. 결과는 고르는 즉시 저장됩니다.
-          </p>
-        </div>
 
         {stages.length === 0 ? (
-          <p className="body-6 rounded-xl border border-dashed border-input p-4 text-muted-foreground">
-            아직 추가한 전형이 없습니다. 아래에서 서류 전형부터 추가해 보세요.
-          </p>
+          <EmptyLine>아직 추가한 전형이 없습니다.</EmptyLine>
         ) : (
           <DndContext
             sensors={sensors}
@@ -168,7 +157,7 @@ export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressS
             accessibility={{ announcements, screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS } }}
           >
             <SortableContext items={stages.map((stage) => stage.id)} strategy={verticalListSortingStrategy}>
-              <ol className="grid gap-2">
+              <ol className="grid divide-y divide-border">
                 {stages.map((stage, index) => (
                   <StageItem
                     key={stage.id}
@@ -176,7 +165,9 @@ export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressS
                     index={index}
                     total={stages.length}
                     passedKind={passedKind(stage, stages)}
-                    onResult={(result) => onRecordResult(stage.id, result)}
+                    onResult={(result) => {
+                      if (result !== stage.result) onRecordResult(stage.id, result)
+                    }}
                     onSave={(name, date) => updateStage(stage.id, { name, date }, `${name} 전형 정보를 저장했습니다.`)}
                     onMove={(direction) => moveStage(index, direction)}
                     onDelete={() => deleteStage(stage)}
@@ -187,22 +178,28 @@ export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressS
           </DndContext>
         )}
 
-        <NameDateForm
-          idPrefix={`new-stage-${posting.id}`}
-          ariaLabel="전형 추가"
-          nameLabel="새 전형 이름"
-          namePlaceholder="예: 코딩 테스트"
-          dateLabel="일정"
-          emptyMessage="추가할 전형 이름을 입력해 주세요. 예: 1차 면접"
-          suggestions={STAGE_SUGGESTIONS}
-          mode={{ kind: 'add', submitLabel: '전형 추가' }}
-          onSubmit={({ name, date }) =>
-            onUpdate(
-              (p) => ({ ...p, stages: [...p.stages, { id: createId(), name, date, result: 'pending' }] }),
-              `${name} 전형을 추가했습니다.`,
-            )
-          }
-        />
+        {adding.editing ? (
+          <NameDateForm
+            idPrefix={`new-stage-${posting.id}`}
+            ariaLabel="전형 추가"
+            nameLabel="새 전형 이름"
+            namePlaceholder="예: 코딩 테스트"
+            dateLabel="일정"
+            emptyMessage="추가할 전형 이름을 입력해 주세요. 예: 1차 면접"
+            suggestions={STAGE_SUGGESTIONS}
+            mode={{ kind: 'add', submitLabel: '전형 추가', onCancel: adding.close }}
+            onSubmit={({ name, date }) =>
+              onUpdate(
+                (p) => ({ ...p, stages: [...p.stages, { id: createId(), name, date, result: 'pending' }] }),
+                `${name} 전형을 추가했습니다.`,
+              )
+            }
+          />
+        ) : (
+          <AddButton ref={adding.triggerRef} onClick={adding.open}>
+            전형 추가
+          </AddButton>
+        )}
       </div>
     </section>
   )
@@ -219,33 +216,22 @@ interface StageItemProps {
   onDelete: () => void
 }
 
+/**
+ * 전형 한 줄: 끌기 손잡이 · 번호 · 이름과 일정 · 결과 선택 · 더보기 메뉴.
+ * 결과는 선택 컨트롤 하나가 색과 글자로 함께 보여 주며, 수정·순서 이동·삭제는 메뉴에 모았다.
+ * 좁은 화면에서는 결과 선택을 이름 아래 줄로 내린다.
+ */
 function StageItem({ stage, index, total, passedKind, onResult, onSave, onMove, onDelete }: StageItemProps) {
   const edit = useInlineEdit()
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
     id: stage.id,
     disabled: edit.editing,
   })
+  const style = { transform: CSS.Translate.toString(transform), transition }
 
-  return (
-    <li
-      ref={setNodeRef}
-      style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn(
-        'grid grid-cols-[24px_minmax(0,1fr)] items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 min-[760px]:grid-cols-[24px_minmax(0,1fr)_auto_auto]',
-        isDragging && 'relative z-10 border-ink shadow-lg',
-      )}
-    >
-      <span
-        className={cn(
-          'caption-3 mt-0.5 inline-flex size-6 items-center justify-center self-start rounded-full',
-          resultTone(stage.result, passedKind),
-        )}
-        aria-hidden="true"
-      >
-        {index + 1}
-      </span>
-
-      {edit.editing ? (
+  if (edit.editing) {
+    return (
+      <li ref={setNodeRef} style={style} className="py-3">
         <NameDateForm
           idPrefix={`stage-${stage.id}`}
           ariaLabel={`${stage.name} 전형 수정`}
@@ -259,66 +245,80 @@ function StageItem({ stage, index, total, passedKind, onResult, onSave, onMove, 
             edit.close()
           }}
         />
-      ) : (
-        <>
-          <div className="min-w-0">
-            <p className="title-3">
-              <span className="sr-only">{index + 1}번째 전형 </span>
-              {stage.name}
-            </p>
-            <p className="caption-2 text-muted-foreground">{stage.date ? formatDate(stage.date) : '일정 미정'}</p>
-          </div>
+      </li>
+    )
+  }
 
-          <div className="col-start-2 flex flex-wrap items-center gap-2 min-[760px]:col-auto">
-            <ResultBadge result={stage.result} passedKind={passedKind} />
-            <SelectInput
-              aria-label={`${stage.name} 결과`}
-              className="w-auto min-w-24"
-              value={stage.result}
-              options={RESULT_OPTIONS}
-              onChange={onResult}
-            />
-          </div>
-
-          <div className="col-start-2 flex flex-wrap items-center gap-1 min-[760px]:col-auto">
-            <Button
-              ref={setActivatorNodeRef}
-              variant="outline"
-              size="icon"
-              className="cursor-grab touch-none active:cursor-grabbing"
-              aria-label={`${stage.name} 순서 바꾸기`}
-              {...attributes}
-              {...listeners}
-            >
-              <GripVertical />
-            </Button>
-            <Button
-              id={`stage-${stage.id}-up`}
-              variant="outline"
-              size="icon"
-              aria-label={`${stage.name} 위로 옮기기`}
-              disabled={index === 0}
-              onClick={() => onMove(-1)}
-            >
-              <ArrowUp />
-            </Button>
-            <Button
-              id={`stage-${stage.id}-down`}
-              variant="outline"
-              size="icon"
-              aria-label={`${stage.name} 아래로 옮기기`}
-              disabled={index === total - 1}
-              onClick={() => onMove(1)}
-            >
-              <ArrowDown />
-            </Button>
-            <Button ref={edit.triggerRef} variant="ghost" size="sm" aria-label={`${stage.name} 수정`} onClick={edit.open}>
-              수정
-            </Button>
-            <ConfirmDelete target={`${stage.name} 전형`} onConfirm={onDelete} />
-          </div>
-        </>
+  return (
+    <li
+      ref={setNodeRef}
+      style={style}
+      className={cn(
+        '-mx-2 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 rounded-xl bg-card px-2 py-3 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:gap-x-3',
+        isDragging && 'relative z-10 shadow-lg ring-1 ring-ink',
       )}
+    >
+      <Button
+        ref={setActivatorNodeRef}
+        variant="ghost"
+        size="icon"
+        className="w-6 cursor-grab touch-none active:cursor-grabbing pointer-coarse:w-8"
+        aria-label={`${stage.name} 순서 바꾸기`}
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="size-4" />
+      </Button>
+
+      <span
+        className="caption-3 inline-flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground tabular-nums"
+        aria-hidden="true"
+      >
+        {index + 1}
+      </span>
+
+      <div className="min-w-0">
+        <p className="title-4 wrap-break-word">
+          <span className="sr-only">{index + 1}번째 전형 </span>
+          {stage.name}
+        </p>
+        <p className="caption-2 text-muted-foreground">{stage.date ? formatDate(stage.date) : '일정 미정'}</p>
+      </div>
+
+      <SelectInput
+        aria-label={`${stage.name} 결과`}
+        className={cn(
+          'col-start-3 row-start-2 w-auto min-w-24 justify-self-start sm:col-start-4 sm:row-start-1',
+          resultTone(stage.result, passedKind),
+        )}
+        value={stage.result}
+        options={RESULT_OPTIONS}
+        onChange={onResult}
+      />
+
+      <RowMenu
+        label={`${stage.name} 전형 메뉴`}
+        triggerRef={edit.triggerRef}
+        className="col-start-4 row-start-1 sm:col-start-5"
+        remove={{ target: `${stage.name} 전형`, onConfirm: onDelete }}
+      >
+        <DropdownMenuItem onSelect={edit.open}>
+          <Pencil />
+          이름·일정 수정
+        </DropdownMenuItem>
+        {total > 1 && (
+          <>
+            <DropdownMenuItem disabled={index === 0} onSelect={() => onMove(-1)}>
+              <ArrowUp />
+              위로 옮기기
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={index === total - 1} onSelect={() => onMove(1)}>
+              <ArrowDown />
+              아래로 옮기기
+            </DropdownMenuItem>
+          </>
+        )}
+      </RowMenu>
     </li>
   )
 }

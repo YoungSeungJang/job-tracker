@@ -1,13 +1,24 @@
+import { Pencil } from 'lucide-react'
 import { useRef } from 'react'
-import { ConfirmDelete } from '@/components/confirm-delete'
-import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useInlineEdit } from '@/hooks/use-inline-edit'
 import { cn, SURFACE } from '@/lib/utils'
 import type { InterviewRound, Posting, QuestionNote, UpdatePosting } from '@/types'
 import { createId, formatDate } from '@/utils'
 import { NameDateForm } from './forms'
 import { QuestionList, type QuestionListCopy } from './QuestionList'
-import { SectionHead } from './SectionHead'
+import { RowMenu } from './RowMenu'
+import { AddButton, EmptyLine, SectionHead } from './SectionHead'
+
+const EXPECTED_COPY: QuestionListCopy = {
+  noun: '예상 질문',
+  questionLabel: '예상 질문',
+  questionPlaceholder: '예: 개선 효과를 어떻게 측정했나요?',
+  noteLabel: '답변 메모',
+  notePlaceholder: '답변의 요지, 근거로 들 경험, 참고한 출처',
+  addLabel: '예상 질문 추가',
+  emptyText: '아직 적어 둔 예상 질문이 없습니다.',
+}
 
 const ACTUAL_COPY: QuestionListCopy = {
   noun: '받은 질문',
@@ -21,13 +32,59 @@ const ACTUAL_COPY: QuestionListCopy = {
 
 const DEFAULT_ROUND_NAMES = ['1차 면접', '2차 면접', '최종 면접', '임원 면접']
 
-interface InterviewsSectionProps {
+interface SectionProps {
   posting: Posting
   onUpdate: UpdatePosting
 }
 
-export function InterviewsSection({ posting, onUpdate }: InterviewsSectionProps) {
+/** 면접 탭의 첫 구역: 면접 전에 준비하는 예상 질문과 답변 메모 */
+export function ExpectedQuestionsSection({ posting, onUpdate }: SectionProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
+
+  return (
+    <section className={cn(SURFACE, 'grid gap-3')} aria-labelledby="section-expected">
+      <SectionHead
+        id="section-expected"
+        headingRef={headingRef}
+        title="예상 질문과 답변"
+        meta={<span className="caption-2 text-muted-foreground">{posting.expectedQuestions.length}개</span>}
+      />
+      <QuestionList
+        idPrefix={`expected-${posting.id}`}
+        items={posting.expectedQuestions}
+        copy={EXPECTED_COPY}
+        onAdd={(question, note) =>
+          onUpdate(
+            (p) => ({ ...p, expectedQuestions: [...p.expectedQuestions, { id: createId(), question, note }] }),
+            '예상 질문을 추가했습니다.',
+          )
+        }
+        onSave={(id, question, note) =>
+          onUpdate(
+            (p) => ({
+              ...p,
+              expectedQuestions: p.expectedQuestions.map((item) => (item.id === id ? { ...item, question, note } : item)),
+            }),
+            '예상 질문을 저장했습니다.',
+          )
+        }
+        onDelete={(item) => {
+          onUpdate(
+            (p) => ({ ...p, expectedQuestions: p.expectedQuestions.filter((q) => q.id !== item.id) }),
+            '예상 질문을 삭제했습니다.',
+          )
+          headingRef.current?.focus()
+        }}
+      />
+    </section>
+  )
+}
+
+/** 면접 탭의 둘째 구역: 면접을 본 뒤 회차별로 실제로 받은 질문. 예상 질문과 따로 보관한다. */
+export function InterviewsSection({ posting, onUpdate }: SectionProps) {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const adding = useInlineEdit()
+  const questionCount = posting.interviews.reduce((sum, round) => sum + round.questions.length, 0)
   const suggestions = Array.from(
     new Set([...posting.stages.map((stage) => stage.name).filter((name) => name.includes('면접')), ...DEFAULT_ROUND_NAMES]),
   )
@@ -40,19 +97,26 @@ export function InterviewsSection({ posting, onUpdate }: InterviewsSectionProps)
   }
 
   return (
-    <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-interviews">
-      <SectionHead id="section-interviews" headingRef={headingRef} title="실제 면접 질문">
-        면접을 본 뒤 회차별로 실제로 받은 질문을 남깁니다. 예상 질문과 따로 보관되어 출처가 섞이지 않습니다.
-      </SectionHead>
+    <section className={cn(SURFACE, 'grid gap-3')} aria-labelledby="section-interviews">
+      <SectionHead
+        id="section-interviews"
+        headingRef={headingRef}
+        title="실제 면접 질문"
+        meta={
+          posting.interviews.length > 0 && (
+            <span className="caption-2 text-muted-foreground">
+              {posting.interviews.length}회 · 질문 {questionCount}개
+            </span>
+          )
+        }
+      />
 
       {posting.interviews.length === 0 ? (
-        <p className="body-6 rounded-xl border border-dashed border-input p-4 text-muted-foreground">
-          아직 기록한 면접이 없습니다. 면접을 보고 돌아오면 회차를 추가하고 받은 질문을 적어 보세요.
-        </p>
+        <EmptyLine>아직 기록한 면접이 없습니다. 면접을 보고 돌아오면 회차를 추가해 받은 질문을 적어 보세요.</EmptyLine>
       ) : (
-        <div className="grid gap-4">
+        <div className="grid divide-y divide-border">
           {posting.interviews.map((round) => (
-            <RoundCard
+            <RoundBlock
               key={round.id}
               round={round}
               onSaveInfo={(name, date) => updateRound(round.id, (r) => ({ ...r, name, date }), `${name} 기록 정보를 저장했습니다.`)}
@@ -89,27 +153,33 @@ export function InterviewsSection({ posting, onUpdate }: InterviewsSectionProps)
         </div>
       )}
 
-      <NameDateForm
-        idPrefix={`new-round-${posting.id}`}
-        ariaLabel="면접 회차 추가"
-        nameLabel="면접 회차 이름"
-        namePlaceholder="예: 1차 면접"
-        dateLabel="면접일"
-        emptyMessage="면접 회차 이름을 입력해 주세요. 예: 1차 면접"
-        suggestions={suggestions}
-        mode={{ kind: 'add', submitLabel: '회차 추가' }}
-        onSubmit={({ name, date }) =>
-          onUpdate(
-            (p) => ({ ...p, interviews: [...p.interviews, { id: createId(), name, date, questions: [] }] }),
-            `${name} 기록을 추가했습니다. 받은 질문을 이어서 적어 보세요.`,
-          )
-        }
-      />
+      {adding.editing ? (
+        <NameDateForm
+          idPrefix={`new-round-${posting.id}`}
+          ariaLabel="면접 회차 추가"
+          nameLabel="면접 회차 이름"
+          namePlaceholder="예: 1차 면접"
+          dateLabel="면접일"
+          emptyMessage="면접 회차 이름을 입력해 주세요. 예: 1차 면접"
+          suggestions={suggestions}
+          mode={{ kind: 'add', submitLabel: '회차 추가', onCancel: adding.close }}
+          onSubmit={({ name, date }) =>
+            onUpdate(
+              (p) => ({ ...p, interviews: [...p.interviews, { id: createId(), name, date, questions: [] }] }),
+              `${name} 기록을 추가했습니다. 받은 질문을 이어서 적어 보세요.`,
+            )
+          }
+        />
+      ) : (
+        <AddButton ref={adding.triggerRef} onClick={adding.open}>
+          면접 회차 추가
+        </AddButton>
+      )}
     </section>
   )
 }
 
-interface RoundCardProps {
+interface RoundBlockProps {
   round: InterviewRound
   onSaveInfo: (name: string, date: string) => void
   onDelete: () => void
@@ -118,13 +188,14 @@ interface RoundCardProps {
   onDeleteQuestion: (item: QuestionNote) => void
 }
 
-function RoundCard({ round, onSaveInfo, onDelete, onAddQuestion, onSaveQuestion, onDeleteQuestion }: RoundCardProps) {
+/** 면접 회차 하나: 회차 이름·면접일·질문 수, 회차 메뉴, 받은 질문 목록과 추가 버튼 */
+function RoundBlock({ round, onSaveInfo, onDelete, onAddQuestion, onSaveQuestion, onDeleteQuestion }: RoundBlockProps) {
   const edit = useInlineEdit()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const headingId = `round-${round.id}-title`
 
   return (
-    <article className="grid gap-4 rounded-xl border border-border bg-surface-hover p-4" aria-labelledby={headingId}>
+    <article className="grid gap-3 py-4 first:pt-1" aria-labelledby={headingId}>
       {edit.editing ? (
         <div>
           <h3 id={headingId} className="sr-only">
@@ -145,21 +216,25 @@ function RoundCard({ round, onSaveInfo, onDelete, onAddQuestion, onSaveQuestion,
           />
         </div>
       ) : (
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-          <div>
-            <h3 id={headingId} ref={headingRef} className="title-2" tabIndex={-1}>
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h3 id={headingId} ref={headingRef} className="title-3 wrap-break-word" tabIndex={-1}>
               {round.name}
             </h3>
             <p className="caption-2 text-muted-foreground">
               {round.date ? formatDate(round.date) : '면접일 미기록'} · 질문 {round.questions.length}개
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1">
-            <Button ref={edit.triggerRef} variant="ghost" size="sm" aria-label={`${round.name} 정보 수정`} onClick={edit.open}>
-              수정
-            </Button>
-            <ConfirmDelete target={`${round.name} 기록 전체`} onConfirm={onDelete} />
-          </div>
+          <RowMenu
+            label={`${round.name} 회차 메뉴`}
+            triggerRef={edit.triggerRef}
+            remove={{ target: `${round.name} 기록 전체`, onConfirm: onDelete }}
+          >
+            <DropdownMenuItem onSelect={edit.open}>
+              <Pencil />
+              회차 이름·면접일 수정
+            </DropdownMenuItem>
+          </RowMenu>
         </div>
       )}
 

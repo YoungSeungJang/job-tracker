@@ -1,183 +1,150 @@
 import { Link } from '@tanstack/react-router'
-import { ExternalLink } from 'lucide-react'
-import { useRef } from 'react'
+import { ExternalLink, Pencil } from 'lucide-react'
 import { BackLink } from '@/components/back-link'
-import { ConfirmDelete } from '@/components/confirm-delete'
 import { DeadlineTag, SampleBadge, StageProgress, StatusBadge } from '@/components/status-badges'
-import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { DETAIL_TABS, type DetailTab } from '@/data/schemas'
 import { cn, SURFACE } from '@/lib/utils'
 import type { Posting, StageResult, UpdatePosting } from '@/types'
-import { createId, formatDate, getDeadlineInfo, toSafeHttpUrl } from '@/utils'
-import { InterviewsSection } from './detail/InterviewsSection'
+import { formatDate, getDeadlineInfo, isBeforeApplication, toSafeHttpUrl } from '@/utils'
+import { ExpectedQuestionsSection, InterviewsSection } from './detail/InterviewsSection'
 import { ProgressSection } from './detail/ProgressSection'
-import { QuestionList, type QuestionListCopy } from './detail/QuestionList'
 import { RequirementsSection } from './detail/RequirementsSection'
-import { SectionHead } from './detail/SectionHead'
+import { RowMenu } from './detail/RowMenu'
 
-const EXPECTED_COPY: QuestionListCopy = {
-  noun: '예상 질문',
-  questionLabel: '예상 질문',
-  questionPlaceholder: '예: 개선 효과를 어떻게 측정했나요?',
-  noteLabel: '답변 메모',
-  notePlaceholder: '답변의 요지, 근거로 들 경험, 참고한 출처',
-  addLabel: '예상 질문 추가',
-  emptyText: '아직 적어 둔 예상 질문이 없습니다. 공고 요건과 내 경험을 보며 나올 만한 질문을 적어 보세요.',
+const TAB_LABEL: Record<DetailTab, string> = {
+  progress: '진행 현황',
+  documents: '서류 준비',
+  interview: '면접',
+}
+
+function isDetailTab(value: string): value is DetailTab {
+  return (DETAIL_TABS as readonly string[]).includes(value)
 }
 
 interface PostingDetailProps {
   posting: Posting
+  tab: DetailTab
+  onTabChange: (tab: DetailTab) => void
   onUpdate: UpdatePosting
   onRecordResult: (stageId: string, result: StageResult) => void
   onDelete: () => void
 }
 
-export function PostingDetail({ posting, onUpdate, onRecordResult, onDelete }: PostingDetailProps) {
-  const expectedHeadingRef = useRef<HTMLHeadingElement>(null)
-  const safeUrl = toSafeHttpUrl(posting.url)
-  const deadline = getDeadlineInfo(posting.deadline)
-  const interviewQuestionCount = posting.interviews.reduce((sum, round) => sum + round.questions.length, 0)
-
-  const jumpTo = (id: string) => {
-    const target = document.getElementById(id)
-    if (!target) return
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
-    target.focus({ preventScroll: true })
-  }
-
-  const sections = [
-    { id: 'section-progress', label: '진행 현황', meta: `전형 ${posting.stages.length}` },
-    { id: 'section-requirements', label: '요건과 경험', meta: `${posting.requirements.length}` },
-    { id: 'section-expected', label: '예상 질문', meta: `${posting.expectedQuestions.length}` },
-    { id: 'section-interviews', label: '실제 면접 질문', meta: `${interviewQuestionCount}` },
-  ]
-
+/**
+ * 공고 상세: 한눈에 훑는 머리말과 세 개의 탭(진행 현황 / 서류 준비 / 면접).
+ * 비활성 탭도 지우지 않고 숨기기만 해서(forceMount), 다른 탭을 보고 와도 입력 중인 추가·수정 폼이 그대로 남는다.
+ */
+export function PostingDetail({ posting, tab, onTabChange, onUpdate, onRecordResult, onDelete }: PostingDetailProps) {
   return (
     <div className="page">
       <BackLink to="/">전체 현황으로</BackLink>
 
-      {posting.isSample && (
-        <aside
-          className="rounded-xl border border-dashed border-sample-border bg-sample-soft px-4 py-3 text-sample-fg"
-          aria-label="예시 데이터 안내"
-        >
-          <p className="caption-2">
-            이 공고는 둘러보기용 <strong className="caption-3">예시 데이터</strong>입니다. 실제 기록이 아니며 자유롭게 고치거나 지워도 됩니다.
-          </p>
-        </aside>
-      )}
+      <DetailHeader posting={posting} onDelete={onDelete} />
 
-      <header className={cn(SURFACE, 'grid gap-6 min-[900px]:grid-cols-[minmax(0,1fr)_auto]')}>
-        <div className="grid gap-2">
+      <Tabs value={tab} onValueChange={(next) => isDetailTab(next) && onTabChange(next)}>
+        <TabsList aria-label="공고 상세 구역">
+          {DETAIL_TABS.map((value) => (
+            <TabsTrigger key={value} value={value}>
+              {TAB_LABEL[value]}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+
+        <TabsContent value="progress" forceMount>
+          <ProgressSection posting={posting} onUpdate={onUpdate} onRecordResult={onRecordResult} />
+        </TabsContent>
+        <TabsContent value="documents" forceMount>
+          <RequirementsSection posting={posting} onUpdate={onUpdate} />
+        </TabsContent>
+        <TabsContent value="interview" forceMount className="grid gap-6">
+          <ExpectedQuestionsSection posting={posting} onUpdate={onUpdate} />
+          <InterviewsSection posting={posting} onUpdate={onUpdate} />
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}
+
+/**
+ * 머리말: 지원 상태와 예시 표시, 회사·직무, 현재 전형(면접일), 마감, 공고 원문.
+ * 기본 정보 수정과 공고 삭제는 더보기 메뉴에 모으고, 삭제는 확인 대화상자를 거친다.
+ * 마감 경고 색은 지원 예정일 때만 쓴다. 지원한 뒤에는 지난 마감도 무채색 날짜로만 보여 준다.
+ */
+function DetailHeader({ posting, onDelete }: { posting: Posting; onDelete: () => void }) {
+  const safeUrl = toSafeHttpUrl(posting.url)
+  const deadline = getDeadlineInfo(posting.deadline)
+  const planned = posting.status === 'planned'
+  // 지원 현황 카드와 같은 기준: 지원하기 전 공고의 기본 ‘대기’는 결과 대기가 아니므로 보여 주지 않는다.
+  const showProgress = !isBeforeApplication(posting)
+  const showDeadline = planned || deadline.tone !== 'none'
+  const progress = showProgress && <StageProgress posting={posting} />
+
+  return (
+    <header className={cn(SURFACE, 'grid gap-4')}>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
+        <div className="grid min-w-0 gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={posting.status} />
-            <StageProgress posting={posting} />
             {posting.isSample && <SampleBadge />}
           </div>
-          <h1 id="page-title" className="heading-4" tabIndex={-1}>
+          <h1 id="page-title" className="heading-4 wrap-break-word" tabIndex={-1}>
             {posting.company}
           </h1>
-          <p className="title-2 text-muted-foreground">{posting.role}</p>
+          <p className="title-2 wrap-break-word text-muted-foreground">{posting.role}</p>
         </div>
 
-        <dl className="flex flex-wrap gap-x-10 gap-y-4 min-[900px]:col-start-1">
-          <div className="grid gap-1">
-            <dt className="caption-4 text-muted-foreground">마감일</dt>
-            <dd className="body-5 flex flex-wrap items-center gap-2">
-              {posting.deadline ? (
-                <>
-                  {formatDate(posting.deadline)}
-                  <DeadlineTag info={deadline} />
-                </>
-              ) : (
-                '마감일 없음'
-              )}
-            </dd>
-          </div>
-          <div className="grid gap-1">
-            <dt className="caption-4 text-muted-foreground">공고 원문</dt>
-            <dd className="body-5">
-              {safeUrl ? (
-                <a
-                  className="inline-flex items-center gap-1 rounded-sm text-foreground underline underline-offset-3 hover:text-ink-hover"
-                  href={safeUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  공고 열기
-                  <ExternalLink className="size-4" aria-hidden="true" />
-                  <span className="sr-only">(새 창에서 열림)</span>
-                </a>
-              ) : (
-                <span className="text-muted-foreground">등록한 주소 없음</span>
-              )}
-            </dd>
-          </div>
-        </dl>
-
-        <div className="flex flex-wrap items-center gap-2 min-[900px]:col-start-2 min-[900px]:row-start-1 min-[900px]:self-start">
-          <Button variant="secondary" size="sm" asChild>
-            <Link to="/postings/$postingId/edit" params={{ postingId: posting.id }}>
+        <RowMenu
+          label={`${posting.company} 공고 메뉴`}
+          variant="secondary"
+          remove={{ target: `${posting.company} 공고`, label: '공고 삭제', onConfirm: onDelete }}
+        >
+          <DropdownMenuItem asChild>
+            <Link to="/postings/$postingId/edit" params={{ postingId: posting.id }} className="no-underline">
+              <Pencil />
               기본 정보 수정
             </Link>
-          </Button>
-          <ConfirmDelete target={`${posting.company} 공고`} label="공고 삭제" onConfirm={onDelete} />
-        </div>
-      </header>
-
-      <nav className="-m-0.5 flex gap-2 overflow-x-auto p-0.5 [scrollbar-width:thin]" aria-label="공고 상세 구역">
-        {sections.map((section) => (
-          <button
-            key={section.id}
-            type="button"
-            className="inline-flex min-h-10 flex-none cursor-pointer items-center gap-2 rounded-full border border-border bg-card px-3 py-2 transition-[border-color,background-color,transform] duration-300 ease-smooth hover:border-input hover:bg-muted active:scale-[0.98] motion-reduce:active:scale-100"
-            onClick={() => jumpTo(section.id)}
-          >
-            <span className="body-5">{section.label}</span>
-            <span className="caption-4 text-muted-foreground">{section.meta}</span>
-          </button>
-        ))}
-      </nav>
-
-      <div className="grid gap-6">
-        <ProgressSection posting={posting} onUpdate={onUpdate} onRecordResult={onRecordResult} />
-        <RequirementsSection posting={posting} onUpdate={onUpdate} />
-
-        <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-expected">
-          <SectionHead id="section-expected" headingRef={expectedHeadingRef} title="예상 면접 질문">
-            면접 전에 이 기업과 직무에서 나올 것으로 예상하거나 참고할 질문을 모아 둡니다.
-          </SectionHead>
-          <QuestionList
-            idPrefix={`expected-${posting.id}`}
-            items={posting.expectedQuestions}
-            copy={EXPECTED_COPY}
-            onAdd={(question, note) =>
-              onUpdate(
-                (p) => ({ ...p, expectedQuestions: [...p.expectedQuestions, { id: createId(), question, note }] }),
-                '예상 질문을 추가했습니다.',
-              )
-            }
-            onSave={(id, question, note) =>
-              onUpdate(
-                (p) => ({
-                  ...p,
-                  expectedQuestions: p.expectedQuestions.map((item) => (item.id === id ? { ...item, question, note } : item)),
-                }),
-                '예상 질문을 저장했습니다.',
-              )
-            }
-            onDelete={(item) => {
-              onUpdate(
-                (p) => ({ ...p, expectedQuestions: p.expectedQuestions.filter((q) => q.id !== item.id) }),
-                '예상 질문을 삭제했습니다.',
-              )
-              expectedHeadingRef.current?.focus()
-            }}
-          />
-        </section>
-
-        <InterviewsSection posting={posting} onUpdate={onUpdate} />
+          </DropdownMenuItem>
+        </RowMenu>
       </div>
-    </div>
+
+      {(showProgress || showDeadline || safeUrl) && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {/* 지원 예정이면 마감을 먼저, 지원한 뒤에는 현재 전형을 먼저 읽는다. */}
+          {!planned && progress}
+          {showDeadline && (
+            <p className="caption-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="text-muted-foreground">마감</span>
+              {deadline.tone === 'none' ? (
+                <span className="text-muted-foreground">마감일 없음</span>
+              ) : (
+                <>
+                  <span className="text-foreground">{formatDate(posting.deadline)}</span>
+                  {planned && <DeadlineTag info={deadline} compact />}
+                </>
+              )}
+            </p>
+          )}
+          {planned && progress}
+          {safeUrl && (
+            <a
+              className="caption-2 inline-flex items-center gap-1 rounded-sm text-foreground underline underline-offset-3 hover:text-ink-hover"
+              href={safeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              공고 원문
+              <ExternalLink className="size-3.5" aria-hidden="true" />
+              <span className="sr-only">(새 창에서 열림)</span>
+            </a>
+          )}
+        </div>
+      )}
+
+      {posting.isSample && (
+        <p className="caption-2 text-muted-foreground">둘러보기용 예시 데이터입니다. 실제 기록이 아니며 자유롭게 고치거나 지워도 됩니다.</p>
+      )}
+    </header>
   )
 }
