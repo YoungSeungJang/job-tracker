@@ -168,16 +168,14 @@ export function describeProgress(posting: Pick<Posting, 'status' | 'stages'>): P
   if (summary.result === 'failed') return { kind: 'failed', stage }
 
   if (summary.result === 'pending') {
-    // 지원 중이고, 이 대기 면접보다 앞에 실제 합격 기록이 있을 때만 ‘예정’으로 드러낸다.
-    // 종료한 공고, 면접 뒤의 전형만 합격한 경우, 날짜가 지난 면접은 결과 대기로 둔다.
+    // 지원 중 공고의 현재 대기 면접을 ‘예정’으로 드러내는 경우:
+    // - 날짜를 직접 기록했고 오늘이거나 앞으로의 날짜면, 앞 전형 합격 기록이 없어도 예정과 날짜를 보여 준다(임박 일정과 같은 기준).
+    // - 날짜가 비어 있으면 앞 전형에 실제 합격 기록이 있을 때만 ‘일정 미정’으로 보여 준다.
+    // 종료한 공고, 날짜가 지난 면접, 그 밖의 경우는 결과 대기로 둔다.
     const index = stages.findIndex((item) => item.id === stage.id)
     const passedBefore = stages.slice(0, index).some((item) => item.result === 'passed')
-    if (
-      posting.status === 'applied' &&
-      passedBefore &&
-      isInterviewStage(stage) &&
-      (stage.date === '' || isTodayOrLater(stage.date))
-    ) {
+    const scheduled = stage.date !== '' && isTodayOrLater(stage.date)
+    if (posting.status === 'applied' && isInterviewStage(stage) && (scheduled || (stage.date === '' && passedBefore))) {
       return { kind: 'interview-upcoming', stage, date: stage.date }
     }
     return { kind: 'pending', stage }
@@ -186,6 +184,15 @@ export function describeProgress(posting: Pick<Posting, 'status' | 'stages'>): P
   // 모두 합격. 마무리됐거나 최종 전형으로 확인될 때만 그대로 합격으로 보여 준다.
   if (posting.status === 'closed' || isIdentifiedFinalStage(stage, stages)) return { kind: 'passed', stage }
   return { kind: 'awaiting-next', stage }
+}
+
+/**
+ * 아직 지원하기 전의 공고인지: 지원 예정이고 기록된 합격·탈락이 하나도 없다.
+ * 이때 기본 전형의 ‘대기’는 결과를 기다리는 상태가 아니므로 카드에서 전형 요약 대신 마감일만 보여 준다.
+ * 합격·탈락 기록이 있는 채로 지원 예정으로 옮긴 공고는 기록을 그대로 보여 준다.
+ */
+export function isBeforeApplication(posting: Pick<Posting, 'status' | 'stages'>): boolean {
+  return posting.status === 'planned' && posting.stages.every((stage) => stage.result === 'pending')
 }
 
 /* ───────── 서류 탈락 후 자동 종료 판단 ───────── */

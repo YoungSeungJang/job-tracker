@@ -1,13 +1,15 @@
-import { useRef } from 'react'
-import { ConfirmDelete } from '@/components/confirm-delete'
+import { Pencil } from 'lucide-react'
+import { useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useInlineEdit } from '@/hooks/use-inline-edit'
 import { KIND_LABEL } from '@/labels'
 import { cn, SURFACE } from '@/lib/utils'
 import type { Posting, Requirement, RequirementKind, UpdatePosting } from '@/types'
 import { createId } from '@/utils'
 import { RequirementForm } from './forms'
-import { SectionHead } from './SectionHead'
+import { RowMenu } from './RowMenu'
+import { AddButton, EmptyLine, SectionHead } from './SectionHead'
 
 const KIND_TONE: Record<RequirementKind, string> = {
   qualification: 'border-kind-qualification text-planned-fg',
@@ -23,7 +25,9 @@ interface RequirementsSectionProps {
 
 export function RequirementsSection({ posting, onUpdate }: RequirementsSectionProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const linked = posting.requirements.filter((item) => item.experience.trim()).length
+  const adding = useInlineEdit()
+  const { requirements } = posting
+  const linked = requirements.filter((item) => item.experience.trim()).length
 
   const save = (id: string, patch: Omit<Requirement, 'id'>, message: string) => {
     onUpdate(
@@ -33,29 +37,25 @@ export function RequirementsSection({ posting, onUpdate }: RequirementsSectionPr
   }
 
   return (
-    <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-requirements">
+    <section className={cn(SURFACE, 'grid gap-3')} aria-labelledby="section-requirements">
       <SectionHead
         id="section-requirements"
         headingRef={headingRef}
         title="공고 요건과 내 경험"
-        aside={
-          posting.requirements.length > 0 && (
+        meta={
+          requirements.length > 0 && (
             <span className="caption-3 rounded-full bg-brand-soft px-2 py-0.5 text-foreground">
-              경험 연결 {linked}/{posting.requirements.length}
+              경험 연결 {linked}/{requirements.length}
             </span>
           )
         }
-      >
-        기업이 공고에서 원하는 자격과 역량을 적고, 이력서에서 강조할 내 경험을 요건마다 연결합니다.
-      </SectionHead>
+      />
 
-      {posting.requirements.length === 0 ? (
-        <p className="body-6 rounded-xl border border-dashed border-input p-4 text-muted-foreground">
-          아직 정리한 요건이 없습니다. 공고의 자격 요건이나 우대 사항을 한 줄씩 옮겨 적어 보세요.
-        </p>
+      {requirements.length === 0 ? (
+        <EmptyLine>아직 정리한 요건이 없습니다. 공고의 자격 요건이나 우대 사항을 한 줄씩 옮겨 적어 보세요.</EmptyLine>
       ) : (
-        <ul className="grid gap-3">
-          {posting.requirements.map((item, index) => (
+        <ul className="grid divide-y divide-border">
+          {requirements.map((item, index) => (
             <RequirementItem
               key={item.id}
               item={item}
@@ -73,22 +73,32 @@ export function RequirementsSection({ posting, onUpdate }: RequirementsSectionPr
         </ul>
       )}
 
-      <RequirementForm
-        idPrefix={`new-req-${posting.id}`}
-        ariaLabel="요건 추가"
-        emptyMessage="추가할 요건 내용을 입력해 주세요."
-        mode={{ kind: 'add', submitLabel: '요건 추가' }}
-        onSubmit={(values) =>
-          onUpdate(
-            (p) => ({ ...p, requirements: [...p.requirements, { id: createId(), ...values }] }),
-            `${KIND_LABEL[values.kind]} 항목을 추가했습니다.`,
-          )
-        }
-      />
+      {adding.editing ? (
+        <RequirementForm
+          idPrefix={`new-req-${posting.id}`}
+          ariaLabel="요건 추가"
+          emptyMessage="추가할 요건 내용을 입력해 주세요."
+          mode={{ kind: 'add', submitLabel: '요건 추가', onCancel: adding.close }}
+          onSubmit={(values) =>
+            onUpdate(
+              (p) => ({ ...p, requirements: [...p.requirements, { id: createId(), ...values }] }),
+              `${KIND_LABEL[values.kind]} 항목을 추가했습니다.`,
+            )
+          }
+        />
+      ) : (
+        <AddButton ref={adding.triggerRef} onClick={adding.open}>
+          요건 추가
+        </AddButton>
+      )}
     </section>
   )
 }
 
+/**
+ * 요건 한 줄: 구분과 요건 내용, 그 옆(좁은 화면에서는 아래)에 연결한 경험.
+ * 경험이 비어 있으면 바로 ‘경험 연결’을 누를 수 있고, 수정·삭제는 더보기 메뉴에 있다.
+ */
 function RequirementItem({
   item,
   index,
@@ -102,10 +112,14 @@ function RequirementItem({
 }) {
   const edit = useInlineEdit()
   const name = `요건 ${index + 1}`
+  const hasExperience = item.experience.trim() !== ''
+  // 폼을 닫으면 연 버튼으로 포커스를 돌려준다. ‘경험 연결’ 버튼은 경험을 저장하면 사라지므로 그때는 메뉴 버튼으로 돌려준다.
+  const [openedFrom, setOpenedFrom] = useState<'menu' | 'link'>('menu')
+  const returnToLink = openedFrom === 'link' && !hasExperience
 
   if (edit.editing) {
     return (
-      <li className="rounded-xl border border-ink p-4">
+      <li className="py-3">
         <RequirementForm
           idPrefix={item.id}
           ariaLabel={`${name} 수정`}
@@ -122,33 +136,56 @@ function RequirementItem({
   }
 
   return (
-    <li className="grid gap-3 rounded-xl border border-border p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={cn('caption-3 rounded-md border px-2 py-0.5', KIND_TONE[item.kind])}>{KIND_LABEL[item.kind]}</span>
-        <div className="flex flex-wrap items-center gap-1">
-          <Button ref={edit.triggerRef} variant="ghost" size="sm" aria-label={`${name} 수정`} onClick={edit.open}>
-            {item.experience ? '수정' : '경험 연결'}
-          </Button>
-          <ConfirmDelete target={name} onConfirm={onDelete} />
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 py-3">
+      <div className="grid min-w-0 gap-x-6 gap-y-2 md:grid-cols-2">
+        <div className="grid content-start justify-items-start gap-1">
+          <span className={cn('caption-3 rounded-md border px-2 py-0.5', KIND_TONE[item.kind])}>{KIND_LABEL[item.kind]}</span>
+          <p className="body-2 wrap-break-word whitespace-pre-wrap">
+            <span className="sr-only">{name}: </span>
+            {item.text}
+          </p>
         </div>
-      </div>
-      <p className="body-2">
-        <span className="sr-only">{name}: </span>
-        {item.text}
-      </p>
-      <div
-        className={cn(
-          'grid gap-1 rounded-lg border p-3',
-          item.experience ? 'border-transparent bg-muted' : 'border-dashed border-input',
-        )}
-      >
-        <p className="caption-3 text-foreground">이력서에 연결할 내 경험</p>
-        {item.experience ? (
-          <p className="body-6 whitespace-pre-wrap">{item.experience}</p>
+
+        {hasExperience ? (
+          <div className="grid content-start gap-1 border-l-2 border-border pl-3">
+            <p className="caption-4 text-muted-foreground">연결한 경험</p>
+            <p className="body-6 wrap-break-word whitespace-pre-wrap">{item.experience}</p>
+          </div>
         ) : (
-          <p className="caption-2 text-muted-foreground">아직 연결한 경험이 없습니다. ‘경험 연결’을 눌러 적어 보세요.</p>
+          <div className="flex flex-wrap items-center gap-x-2 border-l-2 border-dashed border-input pl-3">
+            <p className="caption-2 text-muted-foreground">연결한 경험 없음</p>
+            <Button
+              ref={returnToLink ? edit.triggerRef : undefined}
+              variant="ghost"
+              size="sm"
+              className="-ml-1 px-2 text-foreground"
+              aria-label={`${name}에 경험 연결`}
+              onClick={() => {
+                setOpenedFrom('link')
+                edit.open()
+              }}
+            >
+              경험 연결
+            </Button>
+          </div>
         )}
       </div>
+
+      <RowMenu
+        label={`${name} 메뉴`}
+        triggerRef={returnToLink ? undefined : edit.triggerRef}
+        remove={{ target: name, onConfirm: onDelete }}
+      >
+        <DropdownMenuItem
+          onSelect={() => {
+            setOpenedFrom('menu')
+            edit.open()
+          }}
+        >
+          <Pencil />
+          수정
+        </DropdownMenuItem>
+      </RowMenu>
     </li>
   )
 }

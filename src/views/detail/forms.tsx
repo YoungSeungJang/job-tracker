@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus } from 'lucide-react'
 import { useEffect, useMemo, type KeyboardEvent } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { FormField } from '@/components/form-field'
@@ -22,27 +21,31 @@ import { KIND_LABEL, KIND_ORDER } from '@/labels'
 import { cn } from '@/lib/utils'
 
 /*
- * 상세 화면의 추가 폼과 인라인 수정 폼.
- * - 추가 폼: 저장하면 비우고 첫 칸으로 포커스를 돌려 연속으로 입력할 수 있다.
- * - 수정 폼: 열리면 첫 칸에 포커스를 주고, Esc나 취소로 닫으면 수정 버튼으로 포커스가 돌아간다.
+ * 상세 화면의 추가 폼과 인라인 수정 폼. 둘 다 ‘+ 추가’나 메뉴의 ‘수정’을 눌렀을 때만 열린다.
+ * - 열리면 첫 칸에 포커스를 주고, Esc나 취소로 닫으면 폼을 연 버튼으로 포커스가 돌아간다(useInlineEdit).
+ * - 추가 폼: 저장하면 비우고 첫 칸으로 포커스를 돌려 연속으로 입력할 수 있다. 닫을 때는 취소를 누른다.
+ * - 수정 폼: 저장하면 닫힌다.
  */
 
-type FormMode = { kind: 'add'; submitLabel: string } | { kind: 'edit'; onCancel: () => void }
+type FormMode = { kind: 'add'; submitLabel: string; onCancel: () => void } | { kind: 'edit'; onCancel: () => void }
+
+/** 열린 폼이 쓰는 한 겹의 옅은 면. 목록 행과 구분되도록 추가·수정 폼이 같은 모양을 쓴다. */
+const FORM_SURFACE = 'grid gap-4 rounded-xl bg-muted p-4'
 
 function closeOnEscape(mode: FormMode) {
   return (event: KeyboardEvent) => {
     // 선택 상자 목록이 열려 있을 때의 Esc는 목록만 닫는다.
-    if (event.key === 'Escape' && mode.kind === 'edit' && !event.defaultPrevented) mode.onCancel()
+    if (event.key === 'Escape' && !event.defaultPrevented) mode.onCancel()
   }
 }
 
-function EditActions({ onCancel }: { onCancel: () => void }) {
+function FormActions({ mode }: { mode: FormMode }) {
   return (
     <div className="col-span-full flex flex-wrap items-center gap-2">
       <Button type="submit" size="sm">
-        저장
+        {mode.kind === 'add' ? mode.submitLabel : '저장'}
       </Button>
-      <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+      <Button type="button" variant="ghost" size="sm" onClick={mode.onCancel}>
         취소
       </Button>
     </div>
@@ -86,8 +89,8 @@ export function NameDateForm({
   } = useForm<NameDateInput, unknown, NameDateValues>({ resolver: zodResolver(schema), defaultValues })
 
   useEffect(() => {
-    if (mode.kind === 'edit') setFocus('name')
-  }, [mode.kind, setFocus])
+    setFocus('name')
+  }, [setFocus])
 
   const listId = suggestions ? `${idPrefix}-suggestions` : undefined
   const isAdd = mode.kind === 'add'
@@ -104,12 +107,7 @@ export function NameDateForm({
           setFocus('name')
         }
       })}
-      className={cn(
-        'grid gap-3',
-        isAdd
-          ? 'rounded-xl bg-muted p-4 min-[760px]:grid-cols-[minmax(0,1fr)_200px_auto] min-[760px]:items-start'
-          : 'min-[760px]:col-[2/-1] min-[760px]:grid-cols-[minmax(0,1fr)_200px] min-[760px]:items-start',
-      )}
+      className={cn(FORM_SURFACE, 'sm:grid-cols-[minmax(0,1fr)_200px] sm:items-start')}
     >
       <FormField id={`${idPrefix}-name`} label={nameLabel} error={errors.name?.message}>
         {(control) => (
@@ -133,14 +131,7 @@ export function NameDateForm({
       <FormField id={`${idPrefix}-date`} label={dateLabel} optional>
         {(control) => <Input {...control} type="date" {...register('date')} />}
       </FormField>
-      {mode.kind === 'add' ? (
-        <Button type="submit" variant="secondary" className="min-[760px]:mt-7">
-          <Plus className="size-4.5" />
-          {mode.submitLabel}
-        </Button>
-      ) : (
-        <EditActions onCancel={mode.onCancel} />
-      )}
+      <FormActions mode={mode} />
     </form>
   )
 }
@@ -183,8 +174,8 @@ export function QuestionForm({
   } = useForm<QuestionInput, unknown, QuestionValues>({ resolver: zodResolver(schema), defaultValues })
 
   useEffect(() => {
-    if (mode.kind === 'edit') setFocus('question')
-  }, [mode.kind, setFocus])
+    setFocus('question')
+  }, [setFocus])
 
   const isAdd = mode.kind === 'add'
 
@@ -200,7 +191,7 @@ export function QuestionForm({
           setFocus('question')
         }
       })}
-      className={cn('grid gap-4', isAdd && 'rounded-xl bg-muted p-4')}
+      className={FORM_SURFACE}
     >
       <FormField id={`${idPrefix}-question`} label={copy.questionLabel} error={errors.question?.message}>
         {(control) => (
@@ -218,16 +209,7 @@ export function QuestionForm({
           <Textarea {...control} rows={isAdd ? 2 : 3} maxLength={5000} placeholder={copy.notePlaceholder} {...register('note')} />
         )}
       </FormField>
-      {mode.kind === 'add' ? (
-        <div>
-          <Button type="submit" variant="secondary" size="sm">
-            <Plus />
-            {mode.submitLabel}
-          </Button>
-        </div>
-      ) : (
-        <EditActions onCancel={mode.onCancel} />
-      )}
+      <FormActions mode={mode} />
     </form>
   )
 }
@@ -265,8 +247,8 @@ export function RequirementForm({
   } = useForm<RequirementInput, unknown, RequirementValues>({ resolver: zodResolver(schema), defaultValues })
 
   useEffect(() => {
-    if (mode.kind === 'edit') setFocus('text')
-  }, [mode.kind, setFocus])
+    setFocus('text')
+  }, [setFocus])
 
   const isAdd = mode.kind === 'add'
 
@@ -297,7 +279,7 @@ export function RequirementForm({
           setFocus('text')
         }
       })}
-      className={cn('grid gap-4', isAdd && 'rounded-xl bg-muted p-4')}
+      className={FORM_SURFACE}
     >
       {isAdd && kindField}
       <FormField id={`${idPrefix}-text`} label="요건 내용" error={errors.text?.message}>
@@ -327,16 +309,7 @@ export function RequirementForm({
           />
         )}
       </FormField>
-      {mode.kind === 'add' ? (
-        <div>
-          <Button type="submit" variant="secondary" size="sm">
-            <Plus />
-            {mode.submitLabel}
-          </Button>
-        </div>
-      ) : (
-        <EditActions onCancel={mode.onCancel} />
-      )}
+      <FormActions mode={mode} />
     </form>
   )
 }
