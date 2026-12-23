@@ -1,4 +1,4 @@
-# 취업 준비 현황 서비스 문서
+# 잡잇(Jobit) 문서
 
 ## 기획과 진행 상태
 
@@ -6,6 +6,7 @@
 - [진행 추적](../_bmad-output/prd-job-tracker/TRACKING.md)에서 기획 상태와 결정 이력을 확인할 수 있다.
 - [이전 PRD](../_bmad-output/prd-job-tracker/prd-job-tracker.md)에는 앞서 논의한 범위와 개발 단위가 남아 있다.
 - [프로젝트 지침](../AGENTS.md): 제품 범위와 개발 규칙.
+- [백엔드 아키텍처 초안](../_bmad-output/arch-backend-job-tracker/arch-backend-job-tracker.md): 합의한 서버·인증·데이터 경계와 남은 결정.
 - [디자인 기준](../DESIGN.md): 화면 디자인과 접근성 기준.
 
 ## 관리 원칙

@@ -1,0 +1,6 @@
+packages:
+  - apps/*
+
+# @swc/core는 플랫폼별 바이너리를 선택 의존성으로 받으므로 설치 스크립트가 필요 없다.
+ignoredBuiltDependencies:
+  - '@swc/core'

@@ -1,5 +1,5 @@
 ---
-title: 취업 준비 현황 서비스 제품 브리프
+title: 잡잇(Jobit) 제품 브리프
 template: brief
 version: 1.4.0
 status: draft
@@ -8,7 +8,7 @@ sources:
   - ../prd-job-tracker/TRACKING.md
 ---
 
-# 취업 준비 현황 서비스 제품 브리프
+# 잡잇(Jobit) 제품 브리프
 
 ## 제품 목표
 
