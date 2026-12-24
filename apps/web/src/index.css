@@ -227,6 +227,18 @@
 }
 
 /* ───────── 텍스트 스타일 (스킬 B1 이름 그대로) ───────── */
+@utility brand-wordmark {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  font-weight: 700;
+  letter-spacing: -0.06em;
+}
+@utility brand-display {
+  font-size: 3rem;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: -0.06em;
+}
 @utility heading-4 {
   font-size: 1.875rem;
   line-height: 2.25rem;

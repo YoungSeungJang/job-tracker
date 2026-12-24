@@ -3,6 +3,7 @@ import { useAtomValue } from 'jotai'
 import { CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { BrandMark } from '@/components/brand-mark'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/data/api'
 import { providersQueryOptions, startLogin, useAuthActions } from '@/data/session'
@@ -32,66 +33,77 @@ export function LoginPage() {
   const ready = providers.isSuccess
 
   return (
-    <div className="page page-narrow">
-      <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="page-title">
-        <div className="grid gap-2">
-          <h1 id="page-title" className="heading-4" tabIndex={-1}>
-            로그인
-          </h1>
-          <p className="body-6 text-muted-foreground">
-            공고, 전형 결과, 준비 메모를 내 계정에 저장해 다른 기기에서도 이어서 볼 수 있습니다. 로그인은 최대 24시간 유지됩니다.
-          </p>
-        </div>
-
-        {notice === 'expired' && (
-          <Notice title="다시 로그인해 주세요">로그인한 지 24시간이 지나 로그인이 끝났습니다. 저장된 기록은 그대로 있습니다.</Notice>
-        )}
-        {notice === 'signed-out' && <p className="caption-2 text-muted-foreground" role="status">로그아웃했습니다.</p>}
-        {loginError && <Notice title="로그인 안내">{LOGIN_ERROR[loginError] ?? LOGIN_ERROR.failed}</Notice>}
-        {providers.isError && (
-          <Notice title="서버에 연결하지 못했습니다">잠시 뒤 다시 시도해 주세요. 로컬이라면 API 서버가 켜져 있는지 확인해 주세요.</Notice>
-        )}
-
-        <div className="grid gap-3">
-          <ProviderButton label="구글로 계속하기" available={ready && providers.data.google} loading={!ready} onClick={() => startLogin('google')} />
-          <ProviderButton label="카카오로 계속하기" available={ready && providers.data.kakao} loading={!ready} onClick={() => startLogin('kakao')} />
-          {ready && !providers.data.google && !providers.data.kakao && (
-            <p className="caption-2 text-muted-foreground">
-              서버에 구글·카카오 로그인 설정이 없어 지금은 쓸 수 없습니다. apps/api/.env의 GOOGLE_CLIENT_ID, KAKAO_CLIENT_ID를 확인해 주세요.
+    <div className="page">
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
+        <section className="flex min-h-64 flex-col justify-between gap-10 rounded-2xl bg-ink p-6 text-white sm:p-8 lg:min-h-[36rem]" aria-label="JOBIT 소개">
+          <div className="flex items-center gap-3">
+            <BrandMark inverse className="size-10" />
+            <span className="brand-wordmark">JOBIT</span>
+          </div>
+          <div className="grid gap-4">
+            <p className="caption-3 text-lime">나의 취업 준비 공간</p>
+            <p className="heading-4 text-white">지원의 모든 순간을<br />한눈에.</p>
+            <p className="body-3 max-w-sm text-white/75">
+              지원할 공고부터 전형 결과와 면접 질문까지, 내 기록을 한곳에 모아 보세요.
             </p>
+          </div>
+          <p className="caption-2 text-white/60">공고 저장 · 전형 관리 · 면접 기록</p>
+        </section>
+
+        <section className={cn(SURFACE, 'grid content-center gap-6 p-6 sm:p-8')} aria-labelledby="page-title">
+          <div className="grid gap-2">
+            <h1 id="page-title" className="heading-4" tabIndex={-1}>로그인</h1>
+            <p className="body-6 text-muted-foreground">
+              내 계정에 기록을 저장하고 다른 기기에서도 이어서 확인하세요. 로그인은 최대 24시간 유지됩니다.
+            </p>
+          </div>
+
+          {notice === 'expired' && (
+            <Notice title="다시 로그인해 주세요">로그인한 지 24시간이 지나 로그인이 끝났습니다. 저장된 기록은 그대로 있습니다.</Notice>
           )}
-        </div>
+          {notice === 'signed-out' && <p className="caption-2 text-muted-foreground" role="status">로그아웃했습니다.</p>}
+          {loginError && <Notice title="로그인 안내">{LOGIN_ERROR[loginError] ?? LOGIN_ERROR.failed}</Notice>}
+          {providers.isError && (
+            <Notice title="서버에 연결하지 못했습니다">잠시 뒤 다시 시도해 주세요.</Notice>
+          )}
 
-        <ul className="caption-2 grid list-disc gap-1 pl-5 text-ink-secondary">
-          <li>구글과 카카오로 각각 로그인하면 서로 다른 계정으로 시작합니다. 한쪽에서 저장한 기록은 다른 쪽에 보이지 않습니다.</li>
-          <li>이전에 이 브라우저에만 저장한 기록과 예시 공고는 옮겨 오지 않습니다. 새 계정은 빈 기록으로 시작합니다.</li>
-        </ul>
-
-        {ready && providers.data.dev && (
-          <div className="grid gap-2 border-t border-border pt-4">
-            <Button
-              variant="ghost"
-              className="justify-self-start"
-              disabled={devPending}
-              onClick={() => {
-                setDevPending(true)
-                setDevError(null)
-                devLogin()
-                  .catch((error: unknown) => setDevError(error instanceof ApiError ? error.message : '로그인하지 못했습니다.'))
-                  .finally(() => setDevPending(false))
-              }}
-            >
-              개발용 계정으로 로그인
-            </Button>
-            <p className="caption-2 text-muted-foreground">로컬 개발 전용입니다. 운영 환경에서는 나타나지 않습니다.</p>
-            {devError && (
-              <p className="caption-2 text-error" role="alert">
-                {devError}
+          <div className="grid gap-3">
+            <ProviderButton label="구글로 계속하기" available={ready && providers.data.google} loading={!ready} onClick={() => startLogin('google')} />
+            <ProviderButton label="카카오로 계속하기" available={ready && providers.data.kakao} loading={!ready} onClick={() => startLogin('kakao')} />
+            {ready && !providers.data.google && !providers.data.kakao && (
+              <p className="caption-2 text-muted-foreground" role="status">
+                {providers.data.dev ? '구글·카카오 로그인은 준비 중입니다. 지금은 개발용 계정으로 화면을 확인할 수 있습니다.' : '현재 로그인할 수 없습니다. 잠시 뒤 다시 시도해 주세요.'}
               </p>
             )}
           </div>
-        )}
-      </section>
+
+          {ready && providers.data.dev && (
+            <div className="grid gap-2 border-t border-border pt-5">
+              <Button
+                variant={!providers.data.google && !providers.data.kakao ? 'default' : 'secondary'}
+                className="w-full"
+                disabled={devPending}
+                onClick={() => {
+                  setDevPending(true)
+                  setDevError(null)
+                  devLogin()
+                    .catch((error: unknown) => setDevError(error instanceof ApiError ? error.message : '로그인하지 못했습니다.'))
+                    .finally(() => setDevPending(false))
+                }}
+              >
+                개발용 계정으로 로그인
+              </Button>
+              <p className="caption-2 text-muted-foreground">로컬 개발 환경에서만 사용할 수 있습니다.</p>
+              {devError && <p className="caption-2 text-error" role="alert">{devError}</p>}
+            </div>
+          )}
+
+          <div className="grid gap-1 border-t border-border pt-5">
+            <p className="caption-2 text-ink-secondary">구글과 카카오는 각각 별도 계정입니다. 기록은 계정 간에 공유되지 않습니다.</p>
+            <p className="caption-2 text-muted-foreground">이 브라우저에만 저장했던 이전 기록과 예시 공고는 새 계정으로 옮겨지지 않습니다.</p>
+          </div>
+        </section>
+      </div>
     </div>
   )
 }

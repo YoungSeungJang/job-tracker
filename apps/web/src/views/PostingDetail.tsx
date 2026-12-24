@@ -85,6 +85,7 @@ function DetailHeader({ posting, onDelete }: { posting: Posting; onDelete: () =>
     <header className={cn(SURFACE, 'grid gap-4')}>
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3">
         <div className="grid min-w-0 gap-1">
+          <p className="caption-3 mb-1 text-muted-foreground">공고 기록</p>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={posting.status} />
             {posting.isSample && <SampleBadge />}

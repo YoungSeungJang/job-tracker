@@ -285,8 +285,12 @@ export function Dashboard({
 
   return (
     <div className="page">
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 id="page-title" className="heading-4" tabIndex={-1}>지원 현황</h1>
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
+        <div className="grid gap-2">
+          <p className="caption-3 text-muted-foreground">나의 지원 기록</p>
+          <h1 id="page-title" className="heading-4" tabIndex={-1}>지원 현황</h1>
+          <p className="body-6 text-muted-foreground">지원할 공고부터 끝난 전형까지 한눈에 확인하세요.</p>
+        </div>
         <div className="flex w-full items-center gap-2 md:w-auto">
           {!isEmpty && (
             <SearchInput value={filters.query} onCommit={(query) => update({ query })} className="min-w-0 flex-1 md:w-72 md:flex-none" />
@@ -301,7 +305,7 @@ export function Dashboard({
         {isEmpty ? (
           <StartNote onLoadSamples={onLoadSamples} />
         ) : (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2" role="group" aria-label="보조 조건과 정렬">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-3 py-2" role="group" aria-label="보조 조건과 정렬">
             <LightSelect label="전형 결과" value={filters.result} options={RESULT_OPTIONS} onChange={(result) => update({ result })} />
             <LightSelect label="정렬" value={filters.sort} options={SORT_OPTIONS} onChange={(sort) => update({ sort })} />
             {filters.status !== 'all' && (
@@ -504,7 +508,7 @@ function StatusColumn({
         {/* 바로 가기로 이동하면 이 제목에 포커스를 준다. */}
         <h2 id={headingId} tabIndex={-1} className="title-3 inline-flex items-center gap-2">
           {STATUS_LABEL[status]}
-          <span className="caption-3 text-muted-foreground tabular-nums">
+          <span className="caption-3 rounded-full bg-card px-2 py-1 text-foreground tabular-nums">
             {count}
             <span className="sr-only">건</span>
           </span>

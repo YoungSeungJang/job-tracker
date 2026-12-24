@@ -1,5 +1,5 @@
 ---
-title: 잡잇(Jobit) 제품 브리프
+title: JOBIT 제품 브리프
 template: brief
 version: 1.4.0
 status: draft
@@ -8,7 +8,7 @@ sources:
   - ../prd-job-tracker/TRACKING.md
 ---
 
-# 잡잇(Jobit) 제품 브리프
+# JOBIT 제품 브리프
 
 ## 제품 목표
 

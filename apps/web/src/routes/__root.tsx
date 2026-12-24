@@ -3,6 +3,7 @@ import { createRootRouteWithContext, Link, Outlet, useRouter, useRouterState } f
 import { useAtomValue } from 'jotai'
 import { CircleAlert } from 'lucide-react'
 import { useEffect, useState, type MouseEvent } from 'react'
+import { BrandMark } from '@/components/brand-mark'
 import { NotFound } from '@/components/not-found'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -44,17 +45,19 @@ function RootLayout() {
         본문으로 건너뛰기
       </a>
 
-      <AppBar session={session} />
+      {session && <AppBar session={session} />}
 
       <main id="main" tabIndex={-1} className="block focus:outline-none">
         {session ? <SignedIn /> : <LoginPage />}
       </main>
 
-      <footer className="mx-auto max-w-[1120px] px-4 pt-6 pb-20 sm:px-6">
-        <p className="caption-2 text-muted-foreground">
-          기록은 로그인한 계정에 저장됩니다. 구글과 카카오는 서로 다른 계정이라 한쪽에서 저장한 기록이 다른 쪽에 보이지 않습니다.
-        </p>
-      </footer>
+      {session && (
+        <footer className="mx-auto max-w-[1120px] px-4 pt-6 pb-20 sm:px-6">
+          <p className="caption-2 text-muted-foreground">
+            내 기록은 로그인한 계정에만 저장됩니다.
+          </p>
+        </footer>
+      )}
 
       <Toaster closeButton duration={4500} />
     </>
@@ -109,7 +112,7 @@ function AppBar({ session }: { session: SessionInfo | null }) {
   return (
     <header className="sticky top-3 z-20 mt-3 px-4 sm:px-6">
       <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-4 rounded-2xl border border-border bg-card/82 py-2 pr-2 pl-4 backdrop-blur-md">
-        <Link to="/" className="title-3 inline-flex items-center gap-2 rounded-md whitespace-nowrap no-underline">
+        <Link to="/" className="brand-wordmark inline-flex items-center gap-2 rounded-md whitespace-nowrap no-underline" aria-label="JOBIT 홈">
           <BrandMark />
           {APP_NAME}
         </Link>
@@ -197,16 +200,5 @@ function ServerUnavailable() {
         </Button>
       </Alert>
     </div>
-  )
-}
-
-function BrandMark() {
-  return (
-    <svg className="shrink-0" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">
-      <rect width="28" height="28" rx="8" className="fill-ink" />
-      {/* 로고 심볼: 잉크 바탕 위의 라임 선과 점 */}
-      <path d="M8 10h12M8 14h8M8 18h5" className="stroke-brand" strokeWidth="2" strokeLinecap="round" />
-      <circle cx="19.5" cy="18" r="2.5" className="fill-brand" />
-    </svg>
   )
 }
