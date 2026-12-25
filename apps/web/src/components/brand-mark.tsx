@@ -1,7 +1,10 @@
 import type { SVGProps } from 'react'
 import { cn } from '@/lib/utils'
 
-/** JOBIT의 J와 한 점을 합친 심볼. 작은 파비콘에서도 같은 형태를 쓴다. */
+/**
+ * 바통 심볼. 둥근 호(건네는 손)에서 비스듬한 바통이 앞으로 나아가며 다음 사람에게 이어지는 모습이다.
+ * 작은 파비콘(public/favicon.svg)에서도 같은 형태와 좌표를 쓴다.
+ */
 export function BrandMark({ className, inverse = false, ...props }: SVGProps<SVGSVGElement> & { inverse?: boolean }) {
   return (
     <svg
@@ -12,15 +15,16 @@ export function BrandMark({ className, inverse = false, ...props }: SVGProps<SVG
       {...props}
     >
       <rect width="32" height="32" rx="10" className={inverse ? 'fill-brand' : 'fill-ink'} />
-      <path
-        d="M14 9h9v9a6 6 0 0 1-6 6h-3a6 6 0 0 1-6-6"
-        fill="none"
-        className={inverse ? 'stroke-ink' : 'stroke-brand'}
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="8" cy="9" r="2" className={inverse ? 'fill-ink' : 'fill-brand'} />
+      <g transform="rotate(-45 16 16)">
+        <path
+          d="M11.5 9.3a6.7 6.7 0 0 0 0 13.4"
+          fill="none"
+          className={inverse ? 'stroke-ink' : 'stroke-brand'}
+          strokeWidth="3"
+          strokeLinecap="round"
+        />
+        <rect x="12.5" y="13" width="16" height="6" rx="3" className={inverse ? 'fill-ink' : 'fill-brand'} />
+      </g>
     </svg>
   )
 }

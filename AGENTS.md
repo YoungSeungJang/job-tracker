@@ -1,8 +1,8 @@
-# JOBIT
+# 바통
 
 ## Project
 - 한국어로 소통하고 사용자용 문구도 한국어로 작성한다.
-- 화면과 문서에서 쓰는 서비스 이름은 **JOBIT**이다. `job-tracker`는 저장소·패키지의 기술적 이름으로 유지한다.
+- 화면과 문서에서 쓰는 서비스 이름은 **바통**이다. `job-tracker`는 저장소·패키지의 기술적 이름으로 유지한다.
 - 취업 준비생이 자신의 취업 준비 현황을 잘 정리할 수 있게 돕는 서비스다.
 - pnpm 워크스페이스 모노레포다. `apps/web`(Vite + React + TypeScript 화면)과 `apps/api`(NestJS 서버)를 둔다.
 - 처음 한 번: `apps/api/.env.example`을 `apps/api/.env`로 복사, `pnpm install`, `pnpm db:up`(로컬 PostgreSQL 컨테이너), `pnpm db:migrate`.

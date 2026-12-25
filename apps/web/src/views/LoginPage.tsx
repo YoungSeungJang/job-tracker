@@ -7,7 +7,7 @@ import { BrandMark } from '@/components/brand-mark'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/data/api'
 import { providersQueryOptions, startLogin, useAuthActions } from '@/data/session'
-import { useDocumentTitle } from '@/hooks/use-document-title'
+import { APP_NAME, useDocumentTitle } from '@/hooks/use-document-title'
 import { cn, SURFACE } from '@/lib/utils'
 import { authNoticeAtom } from '@/store/ui'
 
@@ -35,10 +35,10 @@ export function LoginPage() {
   return (
     <div className="page">
       <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
-        <section className="flex min-h-64 flex-col justify-between gap-10 rounded-2xl bg-ink p-6 text-white sm:p-8 lg:min-h-[36rem]" aria-label="JOBIT 소개">
+        <section className="flex min-h-64 flex-col justify-between gap-10 rounded-2xl bg-ink p-6 text-white sm:p-8 lg:min-h-[36rem]" aria-label={`${APP_NAME} 소개`}>
           <div className="flex items-center gap-3">
             <BrandMark inverse className="size-10" />
-            <span className="brand-wordmark">JOBIT</span>
+            <span className="brand-wordmark">{APP_NAME}</span>
           </div>
           <div className="grid gap-4">
             <p className="caption-3 text-lime">나의 취업 준비 공간</p>

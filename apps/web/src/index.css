@@ -227,11 +227,12 @@
 }
 
 /* ───────── 텍스트 스타일 (스킬 B1 이름 그대로) ───────── */
+/* 한글 워드마크 ‘바통’은 두 음절이 붙지 않도록 자간을 조금만 좁힌다. */
 @utility brand-wordmark {
   font-size: 1.25rem;
   line-height: 1.75rem;
   font-weight: 700;
-  letter-spacing: -0.06em;
+  letter-spacing: -0.02em;
 }
 @utility brand-display {
   font-size: 3rem;

@@ -112,7 +112,7 @@ function AppBar({ session }: { session: SessionInfo | null }) {
   return (
     <header className="sticky top-3 z-20 mt-3 px-4 sm:px-6">
       <div className="mx-auto flex max-w-[1120px] items-center justify-between gap-4 rounded-2xl border border-border bg-card/82 py-2 pr-2 pl-4 backdrop-blur-md">
-        <Link to="/" className="brand-wordmark inline-flex items-center gap-2 rounded-md whitespace-nowrap no-underline" aria-label="JOBIT 홈">
+        <Link to="/" className="brand-wordmark inline-flex items-center gap-2 rounded-md whitespace-nowrap no-underline" aria-label={`${APP_NAME} 홈`}>
           <BrandMark />
           {APP_NAME}
         </Link>
