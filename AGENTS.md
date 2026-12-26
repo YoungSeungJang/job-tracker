@@ -6,7 +6,7 @@
 - 취업 준비생이 자신의 취업 준비 현황을 잘 정리할 수 있게 돕는 서비스다.
 - pnpm 워크스페이스 모노레포다. `apps/web`(Vite + React + TypeScript 화면)과 `apps/api`(NestJS 서버)를 둔다.
 - 처음 한 번: `apps/api/.env.example`을 `apps/api/.env`로 복사, `pnpm install`, `pnpm db:up`(로컬 PostgreSQL 컨테이너), `pnpm db:migrate`.
-- 실행: `pnpm dev`(화면 http://localhost:5173, API는 Vite가 `/api`로 프록시), 검증: `pnpm lint`, `pnpm build`, `pnpm test`(API 통합 테스트, 로컬 PostgreSQL 필요).
+- 실행: `pnpm dev`(화면 http://localhost:5173, API는 Vite가 `/api`로 프록시), 검증: `pnpm lint`, `pnpm build`, `pnpm test`(API 통합 테스트, 로컬 PostgreSQL 필요), `pnpm test:e2e`(Playwright 브라우저 테스트, 첫 실행 전 `pnpm --filter web exec playwright install chromium`).
 
 ## Tech stack
 - 확정된 프런트엔드 기술: React 19, TypeScript, Vite.
@@ -17,9 +17,9 @@
   - 날짜: dayjs, 드래그 앤 드롭: dnd-kit, 아이콘: lucide-react.
 - 확정된 백엔드 기술: NestJS + TypeORM + PostgreSQL. `apps/api`에 있으며 스키마는 마이그레이션 파일로만 바꾼다(`synchronize` 사용 안 함).
   - 인증: 구글·카카오 OIDC 인가 코드 흐름과 서버 세션(HttpOnly 쿠키, 로그인 시점부터 24시간). 제공자별로 별도 계정이다.
-  - 테스트: API는 Vitest와 실제 PostgreSQL(`jobtracker_test`)로 통합 테스트한다.
+  - 테스트: API는 Vitest와 실제 PostgreSQL(`jobtracker_test`)로 통합 테스트한다. 화면 오류 복구는 Playwright에서 API 응답을 제어해 브라우저로 검증한다.
 - Recoil은 개발이 중단됐고 React 19와 호환되지 않아 사용하지 않는다.
-- 미정: 코드 포맷터, 화면 테스트 도구, 배포 환경.
+- 미정: 코드 포맷터, 배포 환경.
 
 ## Frontend conventions
 - 화면 경로는 `apps/web/` 기준이다. 라우트는 `src/routes/`의 파일 기반 라우팅이다. `src/routeTree.gen.ts`는 Vite 플러그인이 만드는 파일이므로 직접 고치지 않고 함께 커밋한다.
