@@ -4,13 +4,15 @@ import { useInlineEdit } from '@/hooks/use-inline-edit'
 import type { QuestionNote } from '@/types'
 import { QuestionForm, type QuestionFormCopy } from './forms'
 import { RowMenu } from './RowMenu'
-import { AddButton, EmptyLine } from './SectionHead'
+import { AddButton, EmptyLine, EmptyState } from './SectionHead'
 
 export interface QuestionListCopy extends QuestionFormCopy {
   /** 예: "예상 질문", "받은 질문" */
   noun: string
   addLabel: string
   emptyText: string
+  /** 있으면 빈 목록을 제목과 안내 두 줄로 보여 준다. 없으면 한 줄 안내만 둔다(면접 회차 안). */
+  emptyHint?: string
 }
 
 interface QuestionListProps {
@@ -27,11 +29,15 @@ export function QuestionList({ idPrefix, items, copy, onAdd, onSave, onDelete }:
   const adding = useInlineEdit()
 
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-2">
       {items.length === 0 ? (
-        <EmptyLine>{copy.emptyText}</EmptyLine>
+        copy.emptyHint ? (
+          <EmptyState title={copy.emptyText}>{copy.emptyHint}</EmptyState>
+        ) : (
+          <EmptyLine>{copy.emptyText}</EmptyLine>
+        )
       ) : (
-        <ol className="grid gap-3">
+        <ol className="grid gap-4 pb-2">
           {items.map((item, index) => (
             <QuestionItem
               key={item.id}
@@ -103,13 +109,10 @@ function QuestionItem({
 
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3">
-      <span
-        className="caption-3 mt-0.5 inline-flex min-w-8 justify-center rounded-sm bg-muted px-1 text-muted-foreground tabular-nums"
-        aria-hidden="true"
-      >
+      <span className="caption-3 w-6 pt-1 text-muted-foreground tabular-nums" aria-hidden="true">
         Q{index + 1}
       </span>
-      <div className="grid min-w-0 gap-1">
+      <div className="grid max-w-3xl min-w-0 gap-1">
         <p className="body-2 wrap-break-word whitespace-pre-wrap">
           <span className="sr-only">{name}: </span>
           {item.question}

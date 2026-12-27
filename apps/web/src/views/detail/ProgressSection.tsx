@@ -12,28 +12,21 @@ import {
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { ArrowDown, ArrowUp, GripVertical, Pencil } from 'lucide-react'
-import { useId, useRef } from 'react'
+import { useRef } from 'react'
 import { SelectInput } from '@/components/select-field'
 import { passedKind, resultTone, type PassedKind } from '@/components/status-tones'
 import { Button } from '@/components/ui/button'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useInlineEdit } from '@/hooks/use-inline-edit'
-import { RESULT_LABEL, RESULT_ORDER, STATUS_LABEL, STATUS_ORDER } from '@/labels'
-import { cn, SURFACE } from '@/lib/utils'
+import { RESULT_LABEL, RESULT_ORDER } from '@/labels'
+import { cn } from '@/lib/utils'
 import type { ApplicationStatus, Posting, Stage, StageResult, UpdatePosting } from '@/types'
 import { createId, formatDate, summarizeStages } from '@/utils'
 import { NameDateForm } from './forms'
 import { RowMenu } from './RowMenu'
-import { AddButton, EmptyLine, SectionHead } from './SectionHead'
-
-const STATUS_WITH_PARTICLE: Record<ApplicationStatus, string> = {
-  planned: '지원 예정으로',
-  applied: '지원 중으로',
-  closed: '종료로',
-}
+import { AddButton, EmptyState, SectionHead } from './SectionHead'
 
 const RESULT_OPTIONS = RESULT_ORDER.map((result) => ({ value: result, label: RESULT_LABEL[result] }))
-const STATUS_OPTIONS = STATUS_ORDER.map((status) => ({ value: status, label: STATUS_LABEL[status] }))
 
 const STAGE_SUGGESTIONS = ['서류 전형', '코딩 테스트', '과제 전형', '인적성 검사', '1차 면접', '2차 면접', '최종 면접', '처우 협의']
 
@@ -45,12 +38,13 @@ interface ProgressSectionProps {
   onUpdate: UpdatePosting
   /** 전형 결과 저장. 탈락을 기록해도 지원 상태는 바꾸지 않는다. */
   onRecordResult: (stageId: string, result: StageResult) => void
+  /** 지원 상태 변경. 선택 상자는 머리말에 있고, 여기서는 ‘종료로 바꾸기’ 제안에만 쓴다. */
+  onStatusChange: (status: ApplicationStatus) => void
 }
 
-export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressSectionProps) {
+export function ProgressSection({ posting, onUpdate, onRecordResult, onStatusChange }: ProgressSectionProps) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const adding = useInlineEdit()
-  const statusId = useId()
   const summary = summarizeStages(posting.stages)
   const { stages } = posting
 
@@ -58,11 +52,6 @@ export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressS
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
-
-  const setStatus = (status: ApplicationStatus) => {
-    if (status === posting.status) return
-    onUpdate((p) => ({ ...p, status }), `지원 상태를 ${STATUS_WITH_PARTICLE[status]} 바꿨습니다.`)
-  }
 
   const updateStage = (id: string, patch: Partial<Stage>, message: string) => {
     onUpdate((p) => ({ ...p, stages: p.stages.map((stage) => (stage.id === id ? { ...stage, ...patch } : stage)) }), message)
@@ -108,47 +97,38 @@ export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressS
     posting.status !== 'closed' && (summary.result === 'failed' || (summary.result === 'passed' && stages.length > 1))
 
   return (
-    <section className={cn(SURFACE, 'grid gap-6')} aria-labelledby="section-progress">
-      {/* 지원 상태는 전형 결과와 따로 저장한다. 큰 선택 상자 셋 대신 하나의 선택 컨트롤로 둔다. */}
-      <div className="grid gap-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <label htmlFor={statusId} className="title-4">
-            지원 상태
-          </label>
-          <SelectInput
-            id={statusId}
-            aria-describedby={`${statusId}-hint`}
-            className="w-auto min-w-32"
-            value={posting.status}
-            options={STATUS_OPTIONS}
-            onChange={setStatus}
-          />
+    <section className="grid gap-4" aria-labelledby="section-progress">
+      <SectionHead
+        id="section-progress"
+        headingRef={headingRef}
+        title="전형과 결과"
+        meta={stages.length > 0 && `${stages.length}개`}
+        description={
+          stages.length === 0
+            ? undefined
+            : posting.status === 'closed'
+              ? '전형 결과는 지원 상태와 따로 저장됩니다. 결과를 고쳐도 종료 상태는 그대로입니다.'
+              : '결과를 기록해도 지원 상태는 바뀌지 않습니다. 지원이 끝나면 기본 정보의 지원 상태를 종료로 바꿔 주세요.'
+        }
+      />
+
+      {/* 지원 상태와 전형 결과는 따로 저장한다. 결과가 마무리됐을 때만 상태 변경을 제안하고, 직접 누르기 전에는 바꾸지 않는다. */}
+      {showCloseSuggestion && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-muted px-3 py-2">
+          <p className="caption-2 text-ink-secondary">
+            현재 전형 결과가 {summary.result === 'failed' ? '탈락' : '모두 합격'}입니다. 지원이 마무리됐다면 종료로 바꿔 둘 수 있습니다.
+          </p>
+          <Button variant="secondary" size="sm" onClick={() => onStatusChange('closed')}>
+            종료로 바꾸기
+          </Button>
         </div>
-        <p id={`${statusId}-hint`} className="caption-2 text-muted-foreground">
-          전형 결과와 따로 저장됩니다. 탈락을 기록해도 지원 상태는 그대로이니, 지원이 끝났다면 직접 종료로 바꿔 주세요.
-        </p>
-        {showCloseSuggestion && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="caption-2 text-ink-secondary">
-              현재 전형 결과가 {summary.result === 'failed' ? '탈락' : '모두 합격'}입니다. 지원이 마무리됐다면 종료로 바꿔 둘 수 있습니다.
-            </p>
-            <Button variant="secondary" size="sm" onClick={() => setStatus('closed')}>
-              종료로 바꾸기
-            </Button>
-          </div>
-        )}
-      </div>
+      )}
 
-      <div className="grid gap-3">
-        <SectionHead
-          id="section-progress"
-          headingRef={headingRef}
-          title="전형과 결과"
-          meta={<span className="caption-2 text-muted-foreground">{stages.length}개</span>}
-        />
-
+      <div className="grid gap-2">
         {stages.length === 0 ? (
-          <EmptyLine>아직 추가한 전형이 없습니다.</EmptyLine>
+          <EmptyState title="아직 추가한 전형이 없습니다">
+            서류 전형부터 최종 면접까지 이 회사의 전형을 순서대로 추가하면, 단계마다 결과를 기록할 수 있습니다.
+          </EmptyState>
         ) : (
           <DndContext
             sensors={sensors}
@@ -157,7 +137,7 @@ export function ProgressSection({ posting, onUpdate, onRecordResult }: ProgressS
             accessibility={{ announcements, screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS } }}
           >
             <SortableContext items={stages.map((stage) => stage.id)} strategy={verticalListSortingStrategy}>
-              <ol className="grid divide-y divide-border">
+              <ol className="grid divide-y divide-border border-y border-border">
                 {stages.map((stage, index) => (
                   <StageItem
                     key={stage.id}
@@ -254,8 +234,8 @@ function StageItem({ stage, index, total, passedKind, onResult, onSave, onMove, 
       ref={setNodeRef}
       style={style}
       className={cn(
-        '-mx-2 grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 rounded-xl bg-card px-2 py-3 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:gap-x-3',
-        isDragging && 'relative z-10 shadow-lg ring-1 ring-ink',
+        'grid grid-cols-[auto_auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 bg-card py-3 sm:grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] sm:gap-x-3',
+        isDragging && 'relative z-10 rounded-lg shadow-lg ring-1 ring-ink',
       )}
     >
       <Button
@@ -270,19 +250,16 @@ function StageItem({ stage, index, total, passedKind, onResult, onSave, onMove, 
         <GripVertical className="size-4" />
       </Button>
 
-      <span
-        className="caption-3 inline-flex size-6 items-center justify-center rounded-full bg-muted text-muted-foreground tabular-nums"
-        aria-hidden="true"
-      >
+      <span className="caption-3 w-4 text-right text-muted-foreground tabular-nums" aria-hidden="true">
         {index + 1}
       </span>
 
       <div className="min-w-0">
-        <p className="title-4 wrap-break-word">
+        <p className="title-3 wrap-break-word">
           <span className="sr-only">{index + 1}번째 전형 </span>
           {stage.name}
         </p>
-        <p className="caption-2 text-muted-foreground">{stage.date ? formatDate(stage.date) : '일정 미정'}</p>
+        <p className="caption-2 text-muted-foreground tabular-nums">{stage.date ? formatDate(stage.date) : '일정 미정'}</p>
       </div>
 
       <SelectInput

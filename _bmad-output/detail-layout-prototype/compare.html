@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>바통 공고 상세 화면 비교</title>
+    <style>
+      :root { font-family: system-ui, sans-serif; color: #1b1e24; background: #f4f5f7; }
+      body { margin: 0; padding: 24px; }
+      main { max-width: 1440px; margin: auto; }
+      h1 { margin: 0 0 8px; font-size: 24px; }
+      p { margin: 0 0 20px; color: #545b65; }
+      .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+      button { border: 1px solid #cbd0d7; border-radius: 8px; background: white; padding: 10px 14px; color: inherit; cursor: pointer; }
+      button[aria-pressed="true"] { border-color: #1b1e24; background: #c5ee4f; }
+      .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+      figure { margin: 0; min-width: 0; }
+      figcaption { margin-bottom: 8px; font-weight: 600; }
+      img { display: block; width: 100%; height: auto; border: 1px solid #dce0e5; border-radius: 8px; background: white; }
+      .mobile img { width: min(100%, 390px); }
+      @media (max-width: 720px) { body { padding: 16px; } .pair { grid-template-columns: 1fr; } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>공고 상세 화면 시안 비교</h1>
+      <p>같은 예시 공고를 같은 화면 크기로 캡처했습니다. 탭과 화면 크기를 선택해 이전 화면과 새 시안을 비교하세요.</p>
+      <nav class="controls" aria-label="비교할 화면 선택">
+        <button type="button" data-tab="progress" aria-pressed="true">진행 현황</button>
+        <button type="button" data-tab="documents" aria-pressed="false">서류 준비</button>
+        <button type="button" data-tab="interview" aria-pressed="false">면접</button>
+        <button type="button" data-size="desk" aria-pressed="true">데스크톱 1280px</button>
+        <button type="button" data-size="mob" aria-pressed="false">모바일 390px</button>
+      </nav>
+      <div class="pair" id="pair">
+        <figure><figcaption>이전 화면</figcaption><img id="before" alt="이전 공고 상세 화면" src="before-desk-progress.png" /></figure>
+        <figure><figcaption>새 시안</figcaption><img id="after" alt="새 공고 상세 화면 시안" src="after-desk-progress.png" /></figure>
+      </div>
+    </main>
+    <script>
+      let tab = 'progress'
+      let size = 'desk'
+      document.querySelectorAll('button').forEach((button) => {
+        button.addEventListener('click', () => {
+          if (button.dataset.tab) tab = button.dataset.tab
+          if (button.dataset.size) size = button.dataset.size
+          document.querySelectorAll('[data-tab]').forEach((item) => item.setAttribute('aria-pressed', String(item.dataset.tab === tab)))
+          document.querySelectorAll('[data-size]').forEach((item) => item.setAttribute('aria-pressed', String(item.dataset.size === size)))
+          document.getElementById('before').src = `before-${size}-${tab}.png`
+          document.getElementById('after').src = `after-${size}-${tab}.png`
+          document.getElementById('pair').classList.toggle('mobile', size === 'mob')
+        })
+      })
+    </script>
+  </body>
+</html>
