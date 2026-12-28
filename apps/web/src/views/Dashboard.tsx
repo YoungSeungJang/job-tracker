@@ -86,6 +86,13 @@ const COLUMN_EMPTY: Record<ApplicationStatus, string> = {
   closed: '마무리된 공고가 여기에 모입니다.',
 }
 
+/** 공고가 하나도 없을 때 세 지원 상태가 무엇을 모으는지 한 줄씩 알려 준다. */
+const STATUS_GUIDE: Record<ApplicationStatus, string> = {
+  planned: '지원할 공고와 마감일을 모아 둡니다.',
+  applied: '지원서를 낸 공고의 현재 전형과 면접 일정을 봅니다.',
+  closed: '전형이 끝난 공고를 결과 기록과 함께 남깁니다.',
+}
+
 function deadlineSortValue(posting: Posting): [number, number] {
   const info = getDeadlineInfo(posting.deadline)
   if (info.days === null) return [2, 0]
@@ -132,10 +139,10 @@ function foldFilterKey(filters: ListFilters): string {
 }
 
 /**
- * 스크롤로 데려온 제목과 카드가 가리지 않도록 둔 여백.
- * 세로 목록(lg 미만): 앱 바와 상태 바로 가기 막대(top-20) 아래. 3열 보드(lg 이상): 앱 바와 고정된 열 제목 아래.
+ * 스크롤로 데려온 공고 행이 가리지 않도록 둔 여백.
+ * 세로 목록과 3열 보드 모두 앱 바(아래 끝 70px)와 그 아래 고정되는 열 제목(56px) 아래로 온다.
  */
-const SCROLL_MARGIN = 'scroll-mt-36 lg:scroll-mt-32'
+const SCROLL_MARGIN = 'scroll-mt-32'
 
 export function Dashboard({
   postings,
@@ -202,7 +209,11 @@ export function Dashboard({
   })
   const toggleClosed = () => onClosedFoldChange(closedCollapsed ? null : { closedIds, filterKey })
 
-  /** 좁은 화면의 상태 바로 가기. 목록을 거르지 않고 그 열의 제목으로 이동해 포커스를 준다. */
+  /**
+   * 좁은 화면의 상태 바로 가기. 세로 목록이 길 때 다른 상태 구역의 제목으로 옮겨 포커스를 준다.
+   * 지원 상태 조건으로 한 구역만 보거나 조건에 맞는 공고가 없으면 옮겨 갈 곳이 없으므로 두지 않는다.
+   */
+  const canJump = boardFilters.status === 'all' && !noResults
   const jumpTo = (status: ApplicationStatus) => {
     const heading = document.getElementById(`column-${status}`)
     if (!heading) return
@@ -285,118 +296,120 @@ export function Dashboard({
 
   return (
     <div className="page">
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-5">
-        <div className="grid gap-2">
-          <p className="caption-3 text-muted-foreground">나의 지원 기록</p>
+      {/*
+        머리말: 화면 이름과 주요 버튼 하나. 소개 문구는 두지 않는다.
+        임박 일정은 검색·결과 조건과 상관없이 전체 공고 기준이라 보드의 도구 줄이 아닌 머리말에 둔다. 일정이 없으면 그리지 않는다.
+      */}
+      <header className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <h1 id="page-title" className="heading-4" tabIndex={-1}>지원 현황</h1>
-          <p className="body-6 text-muted-foreground">지원할 공고부터 끝난 전형까지 한눈에 확인하세요.</p>
+          <NewPostingSheet onSubmit={onCreatePosting} />
         </div>
-        <div className="flex w-full items-center gap-2 md:w-auto">
-          {!isEmpty && (
-            <SearchInput value={filters.query} onCommit={(query) => update({ query })} className="min-w-0 flex-1 md:w-72 md:flex-none" />
-          )}
-          <NewPostingSheet onSubmit={onCreatePosting} className={cn(isEmpty && 'ml-auto')} />
-        </div>
+        <UpcomingSummary postings={postings} />
       </header>
 
-      <section className="grid gap-4" aria-labelledby="list-title">
-        <h2 id="list-title" className="sr-only">공고 목록</h2>
+      <p className="sr-only" role="status">
+        {filtersActive ? `조건에 맞는 공고 ${visibleCount}건` : `공고 ${visibleCount}건`}
+      </p>
 
-        {isEmpty ? (
-          <StartNote onLoadSamples={onLoadSamples} />
-        ) : (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-3 py-2" role="group" aria-label="보조 조건과 정렬">
-            <LightSelect label="전형 결과" value={filters.result} options={RESULT_OPTIONS} onChange={(result) => update({ result })} />
-            <LightSelect label="정렬" value={filters.sort} options={SORT_OPTIONS} onChange={(sort) => update({ sort })} />
-            {filters.status !== 'all' && (
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-label={`지원 상태 조건 ‘${STATUS_LABEL[filters.status]}’ 해제`}
-                onClick={() => update({ status: 'all' })}
-              >
-                {STATUS_LABEL[filters.status]}만 보는 중
-                <X />
-              </Button>
-            )}
-            <div className="ml-auto flex flex-wrap items-center gap-x-2 gap-y-1">
-              {sampleCount > 0 && (
-                <>
-                  <p className="caption-2 text-muted-foreground">예시 공고 {sampleCount}건 포함</p>
-                  <ConfirmDelete target={`예시 공고 ${sampleCount}건`} label="예시 지우기" onConfirm={onClearSamples} />
-                </>
+      {isEmpty ? (
+        <StartGuide onLoadSamples={onLoadSamples} />
+      ) : (
+        <section className="grid gap-4" aria-labelledby="list-title">
+          <h2 id="list-title" className="sr-only">공고 목록</h2>
+
+          {/* 도구 줄: 상자로 감싸지 않고 보드 바로 위에 한 줄로 둔다. 좁은 화면에서는 검색이 한 줄을 차지한다. */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <SearchInput value={filters.query} onCommit={(query) => update({ query })} className="w-full sm:w-72" />
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1" role="group" aria-label="보조 조건과 정렬">
+              <LightSelect label="전형 결과" value={filters.result} options={RESULT_OPTIONS} onChange={(result) => update({ result })} />
+              <LightSelect label="정렬" value={filters.sort} options={SORT_OPTIONS} onChange={(sort) => update({ sort })} />
+              {filters.status !== 'all' && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label={`지원 상태 조건 ‘${STATUS_LABEL[filters.status]}’ 해제`}
+                  onClick={() => update({ status: 'all' })}
+                >
+                  {STATUS_LABEL[filters.status]}만 보는 중
+                  <X />
+                </Button>
               )}
-              {/* 결과가 하나도 없으면 아래 안내가 초기화 버튼을 하나만 갖는다. */}
+              {/* 결과가 하나도 없으면 보드 위 안내가 초기화 버튼을 하나만 갖는다. */}
               {filtersActive && !noResults && (
                 <Button variant="ghost" size="sm" onClick={resetFilters}>조건 초기화</Button>
               )}
             </div>
-          </div>
-        )}
-
-        {/* 임박 일정은 검색·결과 조건과 상관없이 전체 공고 기준이다. 일정이 없으면 그리지 않는다. */}
-        <UpcomingSummary postings={postings} />
-
-        <p className="sr-only" role="status">
-          {filtersActive ? `조건에 맞는 공고 ${visibleCount}건` : `공고 ${visibleCount}건`}
-        </p>
-
-        {/* 조건에 맞는 공고가 없어도 세 열은 그대로 두고, 이 안내 하나에서 조건을 풀 수 있게 한다. */}
-        {noResults && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
-            <p className="body-6 min-w-0 flex-1 text-muted-foreground">조건에 맞는 공고가 없습니다.</p>
-            <Button variant="secondary" size="sm" onClick={resetFilters}>조건 초기화</Button>
-          </div>
-        )}
-
-        <ColumnJump count={columnCount} onJump={jumpTo} />
-
-        <DndContext
-          sensors={sensors}
-          collisionDetection={boardCollision}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragCancel={() => setActiveId(null)}
-          accessibility={{
-            announcements,
-            screenReaderInstructions: {
-              draggable: '키보드에서는 카드 메뉴로 같은 열에서 순서를 바꾸거나 다른 열로 옮길 수 있습니다.',
-            },
-          }}
-        >
-          <div className="grid gap-6 lg:grid-cols-3 lg:gap-4">
-            {STATUS_ORDER.map((status) => (
-              <StatusColumn
-                key={status}
-                status={status}
-                postings={columns[status]}
-                count={columnCount(status)}
-                total={statusCounts[status]}
-                filtered={queryActive}
-                hiddenByStatus={hiddenByStatus(status)}
-                noResults={noResults}
-                fold={status === 'closed' && statusCounts.closed > 0 ? { collapsed: closedCollapsed, onToggle: toggleClosed } : undefined}
-                dragSource={activePosting?.status ?? null}
-                activeId={activeId}
-                highlightId={highlightId}
-                onMove={moveFromMenu}
-                onReorder={(posting, index) => {
-                  pendingFocus.current = posting.id
-                  reorderWithinColumn(posting, index)
-                }}
-              />
-            ))}
-          </div>
-          {/* 열을 옮기면 카드가 새로 그려지므로 놓는 순간 미리보기를 내린다. */}
-          <DragOverlay dropAnimation={null}>
-            {activePosting ? (
-              <div className="cursor-grabbing rounded-xl border border-ink bg-card p-3 shadow-lg">
-                <CardSummary posting={activePosting} />
+            {sampleCount > 0 && (
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-1 sm:ml-auto">
+                <p className="caption-2 text-muted-foreground">예시 공고 {sampleCount}건 포함</p>
+                <ConfirmDelete target={`예시 공고 ${sampleCount}건`} label="예시 지우기" onConfirm={onClearSamples} />
               </div>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
-      </section>
+            )}
+          </div>
+
+          <DndContext
+            sensors={sensors}
+            collisionDetection={boardCollision}
+            onDragStart={handleDragStart}
+            onDragEnd={handleDragEnd}
+            onDragCancel={() => setActiveId(null)}
+            accessibility={{
+              announcements,
+              screenReaderInstructions: {
+                draggable: '키보드에서는 카드 메뉴로 같은 열에서 순서를 바꾸거나 다른 열로 옮길 수 있습니다.',
+              },
+            }}
+          >
+            {/*
+              보드: 공고 상세처럼 흰 면 한 장에 담고, 세 열과 공고 행은 가는 구분선으로만 나눈다.
+              넓은 화면은 3열, 좁은 화면은 같은 순서의 세로 목록이다.
+              열 제목이 화면 위에 붙어 있어야 하므로 overflow-hidden 대신 overflow-clip으로 모서리만 자른다.
+            */}
+            <div className="overflow-clip rounded-2xl border border-border bg-card">
+              {/* 조건에 맞는 공고가 없어도 세 열은 그대로 두고, 이 안내 하나에서 조건을 풀 수 있게 한다. */}
+              {noResults && (
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3">
+                  <p className="body-6 min-w-0 flex-1 text-muted-foreground">조건에 맞는 공고가 없습니다.</p>
+                  <Button variant="secondary" size="sm" onClick={resetFilters}>조건 초기화</Button>
+                </div>
+              )}
+              <div className="grid divide-y divide-border lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+                {STATUS_ORDER.map((status) => (
+                  <StatusColumn
+                    key={status}
+                    status={status}
+                    postings={columns[status]}
+                    count={columnCount(status)}
+                    total={statusCounts[status]}
+                    filtered={queryActive}
+                    hiddenByStatus={hiddenByStatus(status)}
+                    noResults={noResults}
+                    fold={status === 'closed' && statusCounts.closed > 0 ? { collapsed: closedCollapsed, onToggle: toggleClosed } : undefined}
+                    dragSource={activePosting?.status ?? null}
+                    activeId={activeId}
+                    highlightId={highlightId}
+                    onJump={canJump ? jumpTo : undefined}
+                    onMove={moveFromMenu}
+                    onReorder={(posting, index) => {
+                      pendingFocus.current = posting.id
+                      reorderWithinColumn(posting, index)
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+            {/* 열을 옮기면 카드가 새로 그려지므로 놓는 순간 미리보기를 내린다. */}
+            <DragOverlay dropAnimation={null}>
+              {activePosting ? (
+                <div className="cursor-grabbing rounded-xl border border-ink bg-card px-4 py-3 shadow-lg">
+                  <CardSummary posting={activePosting} />
+                </div>
+              ) : null}
+            </DragOverlay>
+          </DndContext>
+        </section>
+      )}
     </div>
   )
 }
@@ -439,6 +452,7 @@ function StatusColumn({
   dragSource,
   activeId,
   highlightId,
+  onJump,
   onMove,
   onReorder,
 }: {
@@ -456,6 +470,8 @@ function StatusColumn({
   dragSource: ApplicationStatus | null
   activeId: string | null
   highlightId: string | null
+  /** 좁은 화면에서 다른 상태 구역으로 옮겨 가기. 없으면 바로 가기를 그리지 않는다. */
+  onJump?: (status: ApplicationStatus) => void
   onMove: (posting: Posting, status: ApplicationStatus) => void
   onReorder: (posting: Posting, index: number) => void
 }) {
@@ -470,13 +486,15 @@ function StatusColumn({
   const collapsed = canFold && fold.collapsed
   const shown = hiddenByStatus ? [] : postings
   const sourceIndex = shown.findIndex(({ id }) => id === activeId)
+  /* 끌어 놓을 자리의 점선 상자. 끄는 동안에만 보인다. */
   const placeholder = cn(
-    'caption-2 rounded-xl border border-dashed border-input px-3 py-4 text-muted-foreground lg:bg-card/60',
-    isActiveTarget && 'lg:border-ink lg:text-foreground',
+    'caption-2 m-3 rounded-lg border border-dashed border-input px-3 py-4 text-muted-foreground',
+    isActiveTarget && 'border-ink text-foreground',
   )
+  /* 장식 없는 한 줄 안내: 빈 열, 조건 때문에 비어 보이는 열, 접은 열 */
+  const note = 'caption-2 px-4 py-4 text-muted-foreground'
   /*
-   * 빈 열의 안내. 점선 상자는 공고가 아직 없는 열의 시작 안내와 끌어 놓을 자리에만 쓰고,
-   * 조건 때문에 비어 보이는 열은 장식 없이 짧은 글로 알린다. 보드 전체가 0건이면 위쪽 안내 하나로 충분하다.
+   * 빈 열의 안내. 조건 때문에 비어 보이는 열은 그 까닭을 알리고, 보드 전체가 0건이면 보드 위 안내 하나로 충분하다.
    */
   const emptyNote = hiddenByStatus
     ? '지원 상태 조건으로 숨겼습니다.'
@@ -484,39 +502,47 @@ function StatusColumn({
       ? null
       : filtered
         ? '조건에 맞는 공고가 없습니다.'
-        : null
+        : COLUMN_EMPTY[status]
 
   return (
     <section
       ref={setNodeRef}
       aria-labelledby={headingId}
       className={cn(
-        'grid content-start gap-2 transition-colors duration-300 ease-smooth lg:min-h-72 lg:rounded-3xl lg:border lg:border-border lg:bg-muted lg:p-3',
-        SCROLL_MARGIN,
-        isTarget && 'lg:border-dashed lg:border-input',
-        isActiveTarget && 'lg:border-solid lg:border-ink lg:bg-brand-soft',
+        // 놓을 자리 표시는 열 전체의 옅은 라임 면이다. 짧은 보드에서도 놓을 곳이 넉넉하도록 넓은 화면의 열 높이를 잡아 둔다.
+        // 바로 가기로 옮겨 오면 구역의 윗변이 앱 바 바로 아래, 곧 제목 줄이 고정되는 자리(top-18, 72px)에 온다.
+        // 문서 전체에 scroll-padding-top 96px이 있으므로 그만큼을 24px 덜어 낸다(96 − 24 = 72).
+        'flex -scroll-mt-6 flex-col bg-card transition-colors duration-300 ease-smooth',
+        !noResults && 'lg:min-h-64',
+        // 옅은 라임 면 위에서는 테두리 없는 라임 계열 배지(서류 합격·면접)가 면에 묻히므로, 그 배지에만 올리브 테두리를 준다.
+        isActiveTarget && 'bg-brand-soft [&_[data-slot=badge].border-transparent]:border-lime-text/40',
       )}
     >
       {/*
-        3열 보드에서는 목록이 길어도 열 제목, 건수, 접기 버튼이 앱 바(아래 끝 70px) 바로 아래에 붙어 있다.
-        열(section) 안에서만 붙으므로 열 끝에 닿으면 함께 올라간다. 배경은 열의 현재 면(놓을 자리 표시 포함)을 그대로 이어받는다.
-        세로 목록에서는 상태 바로 가기 막대를 쓴다.
-        세 열의 제목 줄은 접기 버튼(40px)이 있든 없든 같은 높이라 제목과 첫 카드의 위치가 열마다 같다.
-        높이는 안쪽 여백을 포함하므로 세로 목록은 40px(min-h-10), 3열 보드는 버튼 40px + 위아래 8px = 56px(lg:min-h-14)이다.
+        열 제목 줄: 이름, 건수, (종료 열) 접기 버튼. 목록이 길어도 앱 바(아래 끝 70px) 바로 아래에 붙어 있다.
+        열(section) 안에서만 붙으므로 열 끝에 닿으면 함께 올라간다. 배경은 열의 현재 면(놓을 자리 표시 포함)을 이어받는다.
+        세 열의 제목 줄은 접기 버튼(40px)이 있든 없든 같은 높이(위아래 8px 포함 56px)라 첫 행의 위치가 열마다 같다.
+        아래 구분선은 높이에 더하지 않도록 after로 그린다.
+        좁은 화면에서는 바깥 바탕색 띠로 세 상태의 구역을 나누고, 넓은 화면에서는 제목을 공고 행의 회사명과 같은 세로줄에 맞춘다
+        (행 왼쪽 여백 8px + 손잡이 + 간격 8px).
       */}
-      <div className="flex min-h-10 items-center justify-between gap-2 lg:sticky lg:top-18 lg:z-20 lg:-my-2 lg:min-h-14 lg:bg-inherit lg:py-2 lg:pl-1">
-        {/* 바로 가기로 이동하면 이 제목에 포커스를 준다. */}
-        <h2 id={headingId} tabIndex={-1} className="title-3 inline-flex items-center gap-2">
+      <div className="sticky top-18 z-10 flex min-h-14 items-center justify-between gap-2 bg-background py-2 pr-2 pl-4 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border lg:bg-inherit lg:pl-12 lg:pointer-fine:pl-10">
+        <h2 id={headingId} tabIndex={-1} className="title-3 flex min-w-0 flex-wrap items-baseline gap-x-2">
           {STATUS_LABEL[status]}
-          <span className="caption-3 rounded-full bg-card px-2 py-1 text-foreground tabular-nums">
+          <span className="caption-2 text-muted-foreground tabular-nums">
             {count}
             <span className="sr-only">건</span>
+            {filtered && !hiddenByStatus && postings.length !== total && (
+              <>
+                <span aria-hidden="true"> / </span>
+                <span className="sr-only">, </span>
+                전체 {total}건
+              </>
+            )}
           </span>
-          {filtered && !hiddenByStatus && postings.length !== total && (
-            <span className="caption-5 text-muted-foreground">전체 {total}건</span>
-          )}
         </h2>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
+          {onJump && <ColumnJump current={status} onJump={onJump} />}
           {isActiveTarget && (
             <span className="caption-3 hidden items-center gap-1 text-foreground lg:inline-flex" aria-hidden="true">
               <ArrowRight className="size-3.5" />
@@ -541,11 +567,11 @@ function StatusColumn({
       </div>
 
       {collapsed && (
-        <p className={placeholder}>
-          {isTarget
-            ? `여기에 놓으면 ${STATUS_LABEL[status]} 상태가 되고 목록을 펼칩니다.`
-            : `공고 ${count}건을 접어 두었습니다.`}
-        </p>
+        isTarget ? (
+          <p className={placeholder}>여기에 놓으면 {STATUS_LABEL[status]} 상태가 되고 목록을 펼칩니다.</p>
+        ) : (
+          <p className={note}>공고 {count}건을 접어 두었습니다.</p>
+        )
       )}
 
       {/* 접은 동안에도 aria-controls가 가리킬 수 있도록 목록 자리는 남겨 둔다. */}
@@ -554,12 +580,10 @@ function StatusColumn({
           isTarget && !hiddenByStatus ? (
             <p className={placeholder}>여기에 놓으면 {STATUS_LABEL[status]} 상태가 됩니다.</p>
           ) : emptyNote ? (
-            <p className="caption-2 px-1 text-muted-foreground">{emptyNote}</p>
-          ) : !filtered && !noResults ? (
-            <p className={placeholder}>{COLUMN_EMPTY[status]}</p>
+            <p className={note}>{emptyNote}</p>
           ) : null
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card lg:grid lg:gap-2 lg:divide-y-0 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent">
+          <ul className="divide-y divide-border">
             {shown.map((posting, index) => (
               <PostingCard
                 key={posting.id}
@@ -575,6 +599,33 @@ function StatusColumn({
         )}
       </div>
     </section>
+  )
+}
+
+/**
+ * 좁은 화면의 상태 바로 가기. 각 구역의 고정 제목 줄 오른쪽에 나머지 두 상태로 가는 작은 글자 버튼만 둔다.
+ * 건수와 상태 이름은 제목이 이미 보여 주므로 따로 상자를 만들어 되풀이하지 않는다. 넓은 화면은 세 열이 한눈에 보이므로 감춘다.
+ */
+function ColumnJump({ current, onJump }: { current: ApplicationStatus; onJump: (status: ApplicationStatus) => void }) {
+  const currentIndex = STATUS_ORDER.indexOf(current)
+  return (
+    <div role="group" aria-label="다른 지원 상태로 이동" className="flex items-center lg:hidden">
+      {STATUS_ORDER.map((status, index) =>
+        status === current ? null : (
+          <Button
+            key={status}
+            variant="ghost"
+            size="sm"
+            className="caption-3 gap-0.5 px-2"
+            onClick={() => onJump(status)}
+          >
+            {STATUS_LABEL[status]}
+            <span className="sr-only"> 목록으로 이동</span>
+            {index < currentIndex ? <ArrowUp className="size-3.5" aria-hidden="true" /> : <ArrowDown className="size-3.5" aria-hidden="true" />}
+          </Button>
+        ),
+      )}
+    </div>
   )
 }
 
@@ -616,13 +667,15 @@ function PostingCard({
       }}
       className={cn(
         SCROLL_MARGIN,
-        // 넓은 화면의 카드는 회색 열 위의 흰 면만으로 구분하고, 테두리는 hover·강조·포커스 때만 그린다.
-        'group/card relative flex items-start gap-2 bg-card px-3 py-3 transition-[color,background-color,border-color,box-shadow] duration-500 ease-smooth hover:bg-surface-hover lg:cursor-grab lg:rounded-xl lg:border lg:border-transparent lg:hover:border-input lg:hover:bg-card',
+        // 공고 한 건은 상자 없는 행이다. 행 사이는 목록의 가는 구분선이 나누고, hover는 옅은 무채색 면으로만 표시한다.
+        'group/card relative flex items-start gap-2 py-3 pr-2 pl-4 transition-[color,background-color,box-shadow] duration-300 ease-smooth hover:bg-surface-hover lg:cursor-grab lg:pl-2',
         isDragging && 'opacity-40',
-        // 방금 등록한 공고: 잉크 계열의 안쪽 테두리로 잠깐 강조한다. 좁은 화면 목록에서도 잘리지 않게 안쪽에 그린다.
-        highlighted && 'ring-2 ring-ink ring-inset lg:border-ink',
-        isOver && insertAt === 'before' && 'lg:before:absolute lg:before:inset-x-0 lg:before:-top-1 lg:before:h-0.5 lg:before:bg-ink',
-        isOver && insertAt === 'after' && 'lg:before:absolute lg:before:inset-x-0 lg:before:-bottom-1 lg:before:h-0.5 lg:before:bg-ink',
+        // 방금 등록한 공고: 잉크 2px 테두리로 잠깐 강조한다. 행이 보드의 둥근 모서리(16px)에 닿아도 잘리지 않도록
+        // 행 가장자리에서 4px 안쪽에 12px 모서리로 그린다(16 − 4).
+        highlighted && 'after:pointer-events-none after:absolute after:inset-1 after:rounded-xl after:ring-2 after:ring-ink',
+        // 같은 열에서 순서를 바꿀 때 놓일 자리: 행의 위나 아래 경계에 잉크 2px 선
+        isOver && insertAt === 'before' && 'lg:before:absolute lg:before:inset-x-0 lg:before:top-0 lg:before:h-0.5 lg:before:bg-ink',
+        isOver && insertAt === 'after' && 'lg:before:absolute lg:before:inset-x-0 lg:before:bottom-0 lg:before:h-0.5 lg:before:bg-ink',
       )}
     >
       {/*
@@ -635,7 +688,7 @@ function PostingCard({
         data-drag-handle=""
         aria-hidden="true"
         title="끌어서 다른 지원 상태로 옮기기"
-        className="relative z-10 -ml-1 hidden size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color] duration-300 ease-smooth hover:bg-muted hover:text-foreground active:cursor-grabbing lg:inline-flex lg:pointer-fine:size-6 lg:pointer-fine:text-line-strong lg:group-hover/card:text-muted-foreground lg:group-focus-within/card:text-muted-foreground"
+        className="relative z-10 hidden size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color] duration-300 ease-smooth hover:bg-muted hover:text-foreground active:cursor-grabbing lg:inline-flex lg:pointer-fine:size-6 lg:pointer-fine:text-line-strong lg:group-hover/card:text-muted-foreground lg:group-focus-within/card:text-muted-foreground"
       >
         <GripVertical className="size-4" />
       </span>
@@ -647,7 +700,7 @@ function PostingCard({
   )
 }
 
-/** 카드 본문. 끌고 있는 미리보기에서는 링크 없이 같은 내용을 보여 준다. */
+/** 공고 행의 본문. 끌고 있는 미리보기에서는 링크 없이 같은 내용을 보여 준다. */
 function CardSummary({
   posting,
   linked,
@@ -668,15 +721,14 @@ function CardSummary({
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {linked ? (
           /*
-           * 카드 전체가 링크 영역(after:inset-0)이다. 포커스 테두리는 잉크 2px.
-           * 좁은 화면 목록은 바깥 ul이 모서리를 잘라내므로(overflow-hidden) 카드 안쪽에 그린다:
-           * 가장자리에서 2px 띄우고 2px 두께(-outline-offset-4). 넓은 화면 카드는 바깥으로 2px 띄운다.
+           * 행 전체가 링크 영역(after:inset-0)이다. 포커스 테두리는 잉크 2px.
+           * 보드가 모서리를 잘라내므로(overflow-clip) 행 안쪽에 그린다: 가장자리에서 2px 띄우고 2px 두께(-outline-offset-4).
            */
           <Link
             to="/postings/$postingId"
             params={{ postingId: posting.id }}
             draggable={false}
-            className="body-1 min-w-0 text-foreground no-underline wrap-break-word underline-offset-3 after:absolute after:inset-0 after:rounded-xl hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-ring lg:focus-visible:after:outline-offset-2 lg:cursor-grab"
+            className="body-1 min-w-0 text-foreground no-underline wrap-break-word underline-offset-3 after:absolute after:inset-0 after:rounded-lg hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-4 focus-visible:after:outline-ring lg:cursor-grab"
           >
             {posting.company}
             <span className="sr-only">
@@ -804,46 +856,34 @@ function SearchInput({ value, onCommit, className }: { value: string; onCommit: 
 }
 
 /**
- * 공고가 하나도 없을 때 보드 바로 위에 두는 짧은 안내.
- * 등록 주요 버튼은 머리말의 하나만 두고, 여기에는 예시 보기 동작만 둔다. 예시는 누를 때만 추가한다.
+ * 공고가 하나도 없을 때 빈 열 세 개 대신 보여 주는 시작 안내 한 장.
+ * 세 지원 상태가 무엇을 모으는지 미리 알려 주고, 예시 공고로 둘러볼 수 있게 한다.
+ * 등록 주요 버튼은 머리말의 하나만 두고, 여기에는 예시 보기 보조 버튼만 둔다. 예시는 누를 때만 추가한다.
  */
-function StartNote({ onLoadSamples }: { onLoadSamples: () => void }) {
+function StartGuide({ onLoadSamples }: { onLoadSamples: () => void }) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border bg-card px-4 py-3">
-      <div className="grid min-w-0 flex-1 basis-64 gap-0.5">
-        <p className="title-4">아직 등록한 공고가 없습니다</p>
-        <p className="caption-2 text-muted-foreground">
-          회사명과 직무만 입력해도 등록할 수 있어요. 예시 공고에는 ‘예시’ 표시가 붙고 한 번에 지울 수 있습니다.
+    <section aria-labelledby="start-title" className="rounded-2xl border border-border bg-card">
+      <div className="grid gap-2 px-4 py-6 sm:px-8 sm:py-8">
+        <h2 id="start-title" className="heading-6">아직 등록한 공고가 없습니다</h2>
+        <p className="body-6 max-w-2xl text-muted-foreground">
+          회사명과 직무만 입력해도 등록할 수 있어요. 등록한 공고는 지원 상태에 따라 아래 세 곳에 나뉘어 정리됩니다.
         </p>
       </div>
-      <Button variant="secondary" size="sm" onClick={onLoadSamples}>예시 공고 보기</Button>
-    </div>
-  )
-}
-
-/**
- * 좁은 화면에서 세로로 쌓인 세 열로 바로 가는 막대. 목록을 거르지 않고 위치만 옮긴다.
- * 앱 바 바로 아래에 붙어 있어 스크롤하는 동안 계속 쓸 수 있다. 넓은 화면에서는 세 열이 한눈에 보이므로 숨긴다.
- */
-function ColumnJump({ count, onJump }: { count: (status: ApplicationStatus) => number; onJump: (status: ApplicationStatus) => void }) {
-  return (
-    <nav
-      aria-label="지원 상태별 바로 가기"
-      className="sticky top-20 z-20 rounded-xl border border-border bg-card/82 p-1 backdrop-blur-md lg:hidden"
-    >
-      <ul className="grid grid-cols-3 gap-1">
-        {STATUS_ORDER.map((status) => (
-          <li key={status}>
-            <Button variant="ghost" size="sm" className="w-full gap-2 px-2 text-foreground" onClick={() => onJump(status)}>
+      <ol className="grid divide-y divide-border border-y border-border sm:grid-cols-3 sm:divide-x sm:divide-y-0" aria-label="지원 상태">
+        {STATUS_ORDER.map((status, index) => (
+          <li key={status} className="grid content-start gap-1 px-4 py-4 sm:px-8 sm:py-6">
+            <p className="title-4 flex items-baseline gap-2">
+              <span className="caption-4 text-muted-foreground tabular-nums" aria-hidden="true">{index + 1}</span>
               {STATUS_LABEL[status]}
-              <span className="caption-3 text-muted-foreground tabular-nums">
-                {count(status)}
-                <span className="sr-only">건</span>
-              </span>
-            </Button>
+            </p>
+            <p className="caption-2 text-muted-foreground">{STATUS_GUIDE[status]}</p>
           </li>
         ))}
-      </ul>
-    </nav>
+      </ol>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-4 sm:px-8">
+        <Button variant="secondary" size="sm" onClick={onLoadSamples}>예시 공고 보기</Button>
+        <p className="caption-2 text-muted-foreground">예시 공고에는 ‘예시’ 표시가 붙고 한 번에 지울 수 있습니다.</p>
+      </div>
+    </section>
   )
 }
