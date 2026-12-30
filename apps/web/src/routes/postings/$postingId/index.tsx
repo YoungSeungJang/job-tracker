@@ -35,7 +35,7 @@ function PostingDetailPage() {
       onRecordResult={(stageId, result) => recordStageResult(posting, stageId, result)}
       onDelete={() => {
         remove(posting)
-        void navigate({ to: '/' })
+        void navigate({ to: '/workspace' })
       }}
     />
   )

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { Link } from '@tanstack/react-router'
 import { useAtomValue } from 'jotai'
-import { CircleAlert } from 'lucide-react'
+import { ArrowLeft, CircleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BrandMark } from '@/components/brand-mark'
@@ -34,6 +35,10 @@ export function LoginPage() {
 
   return (
     <div className="page">
+      <Link to="/" className="body-5 inline-flex w-fit items-center gap-2 text-ink-secondary no-underline hover:text-ink">
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        메인으로 돌아가기
+      </Link>
       <div className="grid gap-4 lg:grid-cols-2 lg:items-stretch">
         <section className="flex min-h-64 flex-col justify-between gap-10 rounded-2xl bg-ink p-6 text-white sm:p-8 lg:min-h-[36rem]" aria-label={`${APP_NAME} 소개`}>
           <div className="flex items-center gap-3">

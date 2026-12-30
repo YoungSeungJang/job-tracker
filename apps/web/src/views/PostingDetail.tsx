@@ -76,7 +76,7 @@ export function PostingDetail({ posting, tab, onTabChange, onUpdate, onRecordRes
 
   return (
     <div className="page">
-      <BackLink to="/">전체 현황으로</BackLink>
+      <BackLink to="/workspace">전체 현황으로</BackLink>
 
       <article
         className="grid rounded-2xl border border-border bg-card lg:grid-cols-[minmax(0,1fr)_288px]"

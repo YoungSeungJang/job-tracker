@@ -35,7 +35,7 @@ export function useCreatePosting() {
     })
     setRecentlyAdded(posting.id)
     const search = hidesNewPosting(posting) ? { ...DEFAULT_FILTERS, sort: filters.sort } : filters
-    void navigate({ to: '/', search, replace, resetScroll: !replace })
+    void navigate({ to: '/workspace', search, replace, resetScroll: !replace })
     return posting
   }
 }

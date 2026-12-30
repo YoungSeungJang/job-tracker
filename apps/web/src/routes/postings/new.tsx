@@ -12,5 +12,5 @@ function NewPostingPage() {
   useDocumentTitle('공고 등록')
   const createPosting = useCreatePosting()
 
-  return <PostingForm mode="new" cancelLink={{ to: '/' }} onSubmit={(values) => createPosting(values)} />
+  return <PostingForm mode="new" cancelLink={{ to: '/workspace' }} onSubmit={(values) => createPosting(values)} />
 }

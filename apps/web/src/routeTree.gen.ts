@@ -10,6 +10,8 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as WorkspaceRouteImport } from './routes/workspace'
 import { Route as PostingsNewRouteImport } from './routes/postings/new'
 import { Route as PostingsPostingIdIndexRouteImport } from './routes/postings/$postingId/index'
 import { Route as PostingsPostingIdEditRouteImport } from './routes/postings/$postingId/edit'
@@ -17,6 +19,16 @@ import { Route as PostingsPostingIdEditRouteImport } from './routes/postings/$po
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WorkspaceRoute = WorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PostingsNewRoute = PostingsNewRouteImport.update({
@@ -37,12 +49,16 @@ const PostingsPostingIdEditRoute = PostingsPostingIdEditRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/workspace': typeof WorkspaceRoute
   '/postings/new': typeof PostingsNewRoute
   '/postings/$postingId/edit': typeof PostingsPostingIdEditRoute
   '/postings/$postingId/': typeof PostingsPostingIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/workspace': typeof WorkspaceRoute
   '/postings/new': typeof PostingsNewRoute
   '/postings/$postingId/edit': typeof PostingsPostingIdEditRoute
   '/postings/$postingId': typeof PostingsPostingIdIndexRoute
@@ -50,6 +66,8 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/login': typeof LoginRoute
+  '/workspace': typeof WorkspaceRoute
   '/postings/new': typeof PostingsNewRoute
   '/postings/$postingId/edit': typeof PostingsPostingIdEditRoute
   '/postings/$postingId/': typeof PostingsPostingIdIndexRoute
@@ -58,15 +76,24 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/login'
+    | '/workspace'
     | '/postings/new'
     | '/postings/$postingId/edit'
     | '/postings/$postingId/'
   fileRoutesByTo: FileRoutesByTo
   to:
-    '/' | '/postings/new' | '/postings/$postingId/edit' | '/postings/$postingId'
+    | '/'
+    | '/login'
+    | '/workspace'
+    | '/postings/new'
+    | '/postings/$postingId/edit'
+    | '/postings/$postingId'
   id:
     | '__root__'
     | '/'
+    | '/login'
+    | '/workspace'
     | '/postings/new'
     | '/postings/$postingId/edit'
     | '/postings/$postingId/'
@@ -74,6 +101,8 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  LoginRoute: typeof LoginRoute
+  WorkspaceRoute: typeof WorkspaceRoute
   PostingsNewRoute: typeof PostingsNewRoute
   PostingsPostingIdEditRoute: typeof PostingsPostingIdEditRoute
   PostingsPostingIdIndexRoute: typeof PostingsPostingIdIndexRoute
@@ -86,6 +115,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/workspace': {
+      id: '/workspace'
+      path: '/workspace'
+      fullPath: '/workspace'
+      preLoaderRoute: typeof WorkspaceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/postings/new': {
@@ -114,6 +157,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  LoginRoute: LoginRoute,
+  WorkspaceRoute: WorkspaceRoute,
   PostingsNewRoute: PostingsNewRoute,
   PostingsPostingIdEditRoute: PostingsPostingIdEditRoute,
   PostingsPostingIdIndexRoute: PostingsPostingIdIndexRoute,

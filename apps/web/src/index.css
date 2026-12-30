@@ -1,7 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/pretendard";
 
 /* ───────── 디자인 토큰 ─────────
    간격, 반경, 글자 크기는 landing-page-design 스킬의 표에 있는 값만 사용한다.
@@ -56,7 +56,7 @@
   --color-due-urgent: var(--palette-due-urgent);
   --color-due-urgent-fg: var(--palette-due-urgent-fg);
 
-  --font-sans: "Geist Variable", "Manrope", "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic",
+  --font-sans: "Pretendard Variable", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic",
     system-ui, sans-serif;
   --font-heading: var(--font-sans);
 

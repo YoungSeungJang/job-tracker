@@ -71,7 +71,7 @@ export class AuthController {
       const query = request.url.slice(request.url.indexOf('?'))
       const subject = await this.oidc.finish(pending, query.startsWith('?') ? query : '')
       await this.signIn(response, name, subject)
-      return response.redirect(`${this.config.appOrigin}/`)
+      return response.redirect(`${this.config.appOrigin}/workspace`)
     } catch {
       return response.redirect(this.loginUrl('failed'))
     }
@@ -109,6 +109,6 @@ export class AuthController {
 
   /** 화면의 로그인 안내로 돌아가는 주소. 이유 코드만 넘긴다. */
   private loginUrl(reason: 'failed' | 'cancelled' | 'not_configured'): string {
-    return `${this.config.appOrigin}/?login_error=${reason}`
+    return `${this.config.appOrigin}/login?login_error=${reason}`
   }
 }

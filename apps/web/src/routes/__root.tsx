@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { createRootRouteWithContext, Link, Outlet, useRouter, useRouterState } from '@tanstack/react-router'
 import { useAtomValue } from 'jotai'
 import { CircleAlert } from 'lucide-react'
@@ -9,15 +9,16 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Toaster } from '@/components/ui/sonner'
 import { postingsQueryOptions, usePostingActions, useServerSync } from '@/data/postings'
-import { sessionQueryOptions, useAuthActions, useSession, type SessionInfo } from '@/data/session'
+import { sessionQueryOptions, useAuthActions, type SessionInfo } from '@/data/session'
 import { APP_NAME } from '@/hooks/use-document-title'
 import { cn } from '@/lib/utils'
 import { saveErrorAtom } from '@/store/ui'
 import { LoginPage } from '@/views/LoginPage'
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  // 로그인했을 때만 내 공고를 받는다. 로그인 전이면 어느 주소로 들어와도 로그인 화면을 보여 준다.
-  loader: async ({ context }) => {
+  // 로그인했을 때만 내 공고를 받는다. 공개 메인은 로그인 전에도 볼 수 있다.
+  loader: async ({ context, location }) => {
+    if (location.pathname === '/') return
     const session = await context.queryClient.ensureQueryData(sessionQueryOptions)
     if (session) await context.queryClient.ensureQueryData(postingsQueryOptions)
   },
@@ -27,7 +28,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 })
 
 function RootLayout() {
-  const session = useSession()
+  const session = useQuery(sessionQueryOptions).data ?? null
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const publicRoute = pathname === '/' || pathname === '/login'
+  const workspaceShell = Boolean(session && !publicRoute)
   useFocusOnNavigate()
 
   const skipToMain = (event: MouseEvent<HTMLAnchorElement>) => {
@@ -45,13 +49,13 @@ function RootLayout() {
         본문으로 건너뛰기
       </a>
 
-      {session && <AppBar session={session} />}
+      {workspaceShell && <AppBar session={session} />}
 
       <main id="main" tabIndex={-1} className="block focus:outline-none">
-        {session ? <SignedIn /> : <LoginPage />}
+        {workspaceShell ? <SignedIn /> : publicRoute ? <Outlet /> : <LoginPage />}
       </main>
 
-      {session && (
+      {workspaceShell && (
         <footer className="mx-auto max-w-[1120px] px-4 pt-6 pb-20 sm:px-6">
           <p className="caption-2 text-muted-foreground">
             내 기록은 로그인한 계정에만 저장됩니다.
@@ -105,9 +109,9 @@ const PROVIDER_LABEL: Record<SessionInfo['provider'], string> = {
 }
 
 function AppBar({ session }: { session: SessionInfo | null }) {
-  // 지원 현황(/)에는 본문 머리에 같은 ‘공고 등록’ 주요 버튼이 있으므로 내비의 링크는 감춘다.
+  // 지원 현황(/workspace)에는 본문 머리에 같은 ‘공고 등록’ 주요 버튼이 있으므로 내비의 링크는 감춘다.
   // 다른 화면에서는 어디서든 등록으로 갈 수 있도록 그대로 둔다.
-  const onDashboard = useRouterState({ select: (state) => state.location.pathname === '/' })
+  const onDashboard = useRouterState({ select: (state) => state.location.pathname === '/workspace' })
 
   return (
     <header className="sticky top-3 z-20 mt-3 px-4 sm:px-6">
@@ -119,7 +123,7 @@ function AppBar({ session }: { session: SessionInfo | null }) {
         {session && (
           <div className="flex items-center gap-1">
             <nav aria-label="주요 메뉴" className="flex gap-1">
-              <Link to="/" activeOptions={{ exact: true, includeSearch: false }} className={NAV_LINK}>
+              <Link to="/workspace" activeOptions={{ exact: true, includeSearch: false }} className={NAV_LINK}>
                 전체 현황
               </Link>
               {!onDashboard && (
