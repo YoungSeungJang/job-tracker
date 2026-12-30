@@ -16,7 +16,7 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove } from '@dnd-kit/sortable'
 import { Link } from '@tanstack/react-router'
-import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Ellipsis, GripVertical, Search, X } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, ChevronDown, ChevronUp, Ellipsis, Search, X } from 'lucide-react'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { ConfirmDelete } from '@/components/confirm-delete'
 import { SelectInput, type SelectOption } from '@/components/select-field'
@@ -523,10 +523,9 @@ function StatusColumn({
         열(section) 안에서만 붙으므로 열 끝에 닿으면 함께 올라간다. 배경은 열의 현재 면(놓을 자리 표시 포함)을 이어받는다.
         세 열의 제목 줄은 접기 버튼(40px)이 있든 없든 같은 높이(위아래 8px 포함 56px)라 첫 행의 위치가 열마다 같다.
         아래 구분선은 높이에 더하지 않도록 after로 그린다.
-        좁은 화면에서는 바깥 바탕색 띠로 세 상태의 구역을 나누고, 넓은 화면에서는 제목을 공고 행의 회사명과 같은 세로줄에 맞춘다
-        (행 왼쪽 여백 8px + 손잡이 + 간격 8px).
+        좁은 화면에서는 바깥 바탕색 띠로 세 상태의 구역을 나누고, 넓은 화면에서는 제목을 공고 행의 회사명과 같은 세로줄에 맞춘다.
       */}
-      <div className="sticky top-18 z-10 flex min-h-14 items-center justify-between gap-2 bg-background py-2 pr-2 pl-4 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border lg:bg-inherit lg:pl-12 lg:pointer-fine:pl-10">
+      <div className="sticky top-18 z-10 flex min-h-14 items-center justify-between gap-2 bg-background py-2 pr-2 pl-4 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border lg:bg-inherit lg:pl-2">
         <h2 id={headingId} tabIndex={-1} className="title-3 flex min-w-0 flex-wrap items-baseline gap-x-2">
           {STATUS_LABEL[status]}
           <span className="caption-2 text-muted-foreground tabular-nums">
@@ -644,7 +643,7 @@ function PostingCard({
   moveDown?: () => void
   insertAt?: 'before' | 'after'
 }) {
-  const { setNodeRef: setDraggableRef, setActivatorNodeRef, listeners, isDragging } = useDraggable({
+  const { setNodeRef: setDraggableRef, listeners, isDragging } = useDraggable({
     id: posting.id,
     data: { status: posting.status },
   })
@@ -662,7 +661,8 @@ function PostingCard({
         const target = event.target
         if (!(target instanceof Element) || !event.currentTarget.contains(target)) return
         if (target.closest('button') || !window.matchMedia('(min-width: 64rem)').matches) return
-        if (event.pointerType === 'touch' && !target.closest('[data-drag-handle]')) return
+        // 터치 화면은 스크롤과 드래그가 충돌하므로 상태 변경·정렬 메뉴를 사용한다.
+        if (event.pointerType === 'touch') return
         listeners?.onPointerDown?.(event)
       }}
       className={cn(
@@ -678,21 +678,6 @@ function PostingCard({
         isOver && insertAt === 'after' && 'lg:before:absolute lg:before:inset-x-0 lg:before:bottom-0 lg:before:h-0.5 lg:before:bg-ink',
       )}
     >
-      {/*
-        넓은 화면의 포인터 드래그 손잡이. 키보드와 좁은 화면은 오른쪽 메뉴로 같은 이동을 한다.
-        마우스처럼 정밀한 포인터에서는 24px로 줄이고 옅은 회색으로 늘 보이다가, 카드에 올리거나 포커스가 있으면 진해진다.
-        터치 위주의 넓은 화면(태블릿)은 손잡이로만 끌 수 있으므로 32px과 기본 대비를 유지한다.
-      */}
-      <span
-        ref={setActivatorNodeRef}
-        data-drag-handle=""
-        aria-hidden="true"
-        title="끌어서 다른 지원 상태로 옮기기"
-        className="relative z-10 hidden size-8 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-muted-foreground transition-[color,background-color] duration-300 ease-smooth hover:bg-muted hover:text-foreground active:cursor-grabbing lg:inline-flex lg:pointer-fine:size-6 lg:pointer-fine:text-line-strong lg:group-hover/card:text-muted-foreground lg:group-focus-within/card:text-muted-foreground"
-      >
-        <GripVertical className="size-4" />
-      </span>
-
       <CardSummary posting={posting} linked justAdded={highlighted} />
 
       <CardMenu posting={posting} onMove={onMove} moveUp={moveUp} moveDown={moveDown} />
