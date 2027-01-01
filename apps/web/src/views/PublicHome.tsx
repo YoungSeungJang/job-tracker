@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router'
 import { ArrowRight } from 'lucide-react'
+import { motion, useReducedMotion } from 'motion/react'
 import { BrandMark } from '@/components/brand-mark'
 import { APP_NAME } from '@/hooks/use-document-title'
 
@@ -30,16 +31,45 @@ const features = [
 const linkBase =
   'button-sm inline-flex min-h-12 items-center justify-center gap-3 rounded-xl px-6 no-underline transition-colors duration-300 ease-smooth'
 const primaryLink = `${linkBase} bg-primary text-primary-foreground hover:bg-brand-hover`
+const MotionLink = motion.create(Link)
+const motionEase = [0.22, 1, 0.36, 1] as const
+
+function reveal(delay: number, reduceMotion: boolean | null) {
+  return {
+    initial: reduceMotion ? false : { opacity: 0, y: 24 },
+    whileInView: { opacity: 1, y: 0 },
+    viewport: { once: true, amount: 0.35 },
+    transition: { duration: 0.65, delay, ease: motionEase },
+  }
+}
 
 function StartLink({ signedIn, dark = false }: { signedIn: boolean; dark?: boolean }) {
+  const reduceMotion = useReducedMotion()
+
   return (
-    <Link
+    <MotionLink
       to={signedIn ? '/workspace' : '/login'}
       className={dark ? `${linkBase} bg-ink text-white hover:bg-ink-hover` : primaryLink}
+      initial="rest"
+      whileHover="hover"
+      whileFocus="hover"
+      whileTap="pressed"
+      variants={{
+        rest: { scale: 1 },
+        hover: { scale: reduceMotion ? 1 : 1.015 },
+        pressed: { scale: reduceMotion ? 1 : 0.985 },
+      }}
+      transition={{ duration: 0.3, ease: motionEase }}
     >
       {signedIn ? '내 작업 공간으로' : '바통 시작하기'}
-      <ArrowRight aria-hidden="true" className="size-4" strokeWidth={1.8} />
-    </Link>
+      <motion.span
+        aria-hidden="true"
+        variants={{ rest: { x: 0 }, hover: { x: reduceMotion ? 0 : 4 }, pressed: { x: reduceMotion ? 0 : 2 } }}
+        transition={{ duration: 0.3, ease: motionEase }}
+      >
+        <ArrowRight className="size-4" strokeWidth={1.8} />
+      </motion.span>
+    </MotionLink>
   )
 }
 
@@ -122,6 +152,8 @@ function WorkspacePreview() {
 }
 
 export function PublicHome({ signedIn }: { signedIn: boolean }) {
+  const reduceMotion = useReducedMotion()
+
   return (
     <div className="min-h-screen bg-surface text-ink">
       <header className="mx-auto flex h-20 w-full max-w-[1200px] items-center justify-between gap-4 border-b border-line px-4 sm:px-6">
@@ -130,8 +162,6 @@ export function PublicHome({ signedIn }: { signedIn: boolean }) {
           {APP_NAME}
         </Link>
         <nav className="flex items-center gap-4 sm:gap-8" aria-label="주요 메뉴">
-          <a className="body-5 hidden text-ink-secondary no-underline hover:text-ink md:block" href="#service">서비스 소개</a>
-          <a className="body-5 hidden text-ink-secondary no-underline hover:text-ink md:block" href="#insights">인사이트</a>
           {!signedIn && <Link to="/login" className="body-5 hidden text-ink no-underline hover:underline sm:block">로그인</Link>}
           <Link to={signedIn ? '/workspace' : '/login'} className={`${primaryLink} min-h-10 px-4`}>
             {signedIn ? '내 작업 공간' : '시작하기'}
@@ -140,7 +170,7 @@ export function PublicHome({ signedIn }: { signedIn: boolean }) {
       </header>
 
       <main id="public-main">
-        <section className="px-4 pt-20 pb-14 text-center sm:pt-24 sm:pb-16">
+        <section className="home-hero px-4 pt-20 pb-14 text-center sm:pt-24 sm:pb-16">
           <h1 id="page-title" tabIndex={-1} className="mx-auto max-w-[680px] text-4xl leading-tight font-semibold tracking-[-0.06em] text-balance sm:text-6xl sm:leading-none">
             지원할 곳부터,<br />다음 면접까지
           </h1>
@@ -154,28 +184,28 @@ export function PublicHome({ signedIn }: { signedIn: boolean }) {
         <WorkspacePreview />
 
         <section id="service" className="mx-auto w-full max-w-[1200px] px-4 py-24 sm:px-6 sm:py-40">
-          <div className="max-w-[680px]">
+          <motion.div {...reveal(0, reduceMotion)} className="max-w-[680px]">
             <h2 className="text-3xl leading-9 font-semibold tracking-[-0.05em] sm:text-5xl sm:leading-none">
               지원 과정이 길어져도<br />기록은 끊기지 않도록
             </h2>
             <p className="body-3 mt-6 text-ink-muted sm:text-lg sm:leading-7">
               공고 하나에 필요한 준비와 진행 상황을 연결해 두면, 다음에 할 일이 더 또렷해집니다.
             </p>
-          </div>
+          </motion.div>
           <div className="mt-16">
-            {features.map((feature) => (
-              <div className="grid gap-x-8 gap-y-3 border-t border-line py-8 sm:grid-cols-[140px_1fr_1fr]" key={feature.number}>
+            {features.map((feature, index) => (
+              <motion.div {...reveal(index * 0.1, reduceMotion)} className="grid gap-x-8 gap-y-3 border-t border-line py-8 sm:grid-cols-[140px_1fr_1fr]" key={feature.number}>
                 <span className="caption-3 pt-1 text-ink-muted">{feature.number}</span>
                 <h3 className="heading-5 text-ink">{feature.title}</h3>
                 <p className="body-3 text-ink-secondary">{feature.description}</p>
-              </div>
+              </motion.div>
             ))}
             <div className="border-t border-line" />
           </div>
         </section>
 
         <section id="insights" className="mx-auto w-full max-w-[1200px] px-4 sm:px-6">
-          <div className="flex flex-col justify-between gap-8 rounded-2xl bg-ink px-7 py-12 text-white sm:p-16 lg:flex-row lg:items-end">
+          <motion.div {...reveal(0, reduceMotion)} className="home-insights flex flex-col justify-between gap-8 rounded-2xl px-7 py-12 text-white sm:p-16 lg:flex-row lg:items-end">
             <div>
               <span className="caption-3 inline-block rounded-md border border-white/30 px-2.5 py-1.5 text-lime">준비 중</span>
               <h2 className="mt-8 text-3xl leading-9 font-semibold tracking-[-0.05em] sm:text-5xl sm:leading-none">
@@ -187,14 +217,14 @@ export function PublicHome({ signedIn }: { signedIn: boolean }) {
               <span className="caption-2 rounded-lg border border-white/30 px-4 py-3 text-white/85">기업별 인사이트</span>
               <span className="caption-2 rounded-lg border border-white/30 px-4 py-3 text-white/85">직무별 인사이트</span>
             </div>
-          </div>
+          </motion.div>
         </section>
 
         <section className="px-4 py-28 text-center sm:py-36">
-          <h2 className="text-3xl leading-9 font-semibold tracking-[-0.05em] sm:text-5xl sm:leading-none">
+          <motion.h2 {...reveal(0, reduceMotion)} className="text-3xl leading-9 font-semibold tracking-[-0.05em] sm:text-5xl sm:leading-none">
             이제, 내 지원 기록을<br />이어 갈 차례
-          </h2>
-          <div className="mt-8"><StartLink signedIn={signedIn} dark /></div>
+          </motion.h2>
+          <motion.div {...reveal(0.12, reduceMotion)} className="mt-8"><StartLink signedIn={signedIn} dark /></motion.div>
         </section>
       </main>
 

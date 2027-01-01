@@ -401,3 +401,15 @@
     }
   }
 }
+
+/* 공개 메인에서만 쓰는 옅은 색 변화. 스크롤 모션은 Motion for React가 담당한다. */
+@layer components {
+  .home-hero {
+    background: radial-gradient(ellipse 75% 85% at 50% 0%, var(--palette-lime-subtle) 0%, var(--palette-surface) 82%);
+  }
+
+  .home-insights {
+    background: linear-gradient(115deg, var(--palette-ink) 55%, var(--palette-ink-hover) 100%);
+  }
+
+}
