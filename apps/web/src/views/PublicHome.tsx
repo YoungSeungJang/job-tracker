@@ -31,6 +31,9 @@ const features = [
 const linkBase =
   'button-sm inline-flex min-h-12 items-center justify-center gap-3 rounded-xl px-6 no-underline transition-colors duration-300 ease-smooth'
 const primaryLink = `${linkBase} bg-primary text-primary-foreground hover:bg-brand-hover`
+const headerLink = 'button-sm inline-flex min-h-11 items-center justify-center rounded-lg px-4 whitespace-nowrap no-underline transition-colors duration-300 ease-smooth'
+const headerPrimaryLink = `${headerLink} bg-primary text-primary-foreground hover:bg-brand-hover`
+const headerSecondaryLink = `${headerLink} border border-line-strong bg-surface text-ink hover:bg-canvas hover:border-ink-muted`
 const MotionLink = motion.create(Link)
 const motionEase = [0.22, 1, 0.36, 1] as const
 
@@ -161,9 +164,9 @@ export function PublicHome({ signedIn }: { signedIn: boolean }) {
           <BrandMark className="size-9" />
           {APP_NAME}
         </Link>
-        <nav className="flex items-center gap-4 sm:gap-8" aria-label="주요 메뉴">
-          {!signedIn && <Link to="/login" className="body-5 hidden text-ink no-underline hover:underline sm:block">로그인</Link>}
-          <Link to={signedIn ? '/workspace' : '/login'} className={`${primaryLink} min-h-10 px-4`}>
+        <nav className="flex items-center gap-2 sm:gap-3" aria-label="주요 메뉴">
+          {!signedIn && <Link to="/login" className={headerSecondaryLink}>로그인</Link>}
+          <Link to={signedIn ? '/workspace' : '/login'} className={headerPrimaryLink}>
             {signedIn ? '내 작업 공간' : '시작하기'}
           </Link>
         </nav>
